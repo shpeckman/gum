@@ -62,6 +62,8 @@ func (o Options) Run() error {
 		showHelp:    o.ShowHelp,
 		keymap:      defaultKeymap(),
 		padding:     []int{top, right, bottom, left},
+		mouse:       o.Mouse,
+		height:      a.Height(),
 	}
 
 	m.textarea.KeyMap.InsertNewline = m.keymap.InsertNewline

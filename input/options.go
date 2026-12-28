@@ -23,5 +23,6 @@ type Options struct {
 	HeaderStyle      style.Styles  `embed:"" prefix:"header." set:"defaultForeground=240" envprefix:"GUM_INPUT_HEADER_"`
 	Timeout          time.Duration `help:"Timeout until input aborts" default:"0s" env:"GUM_INPUT_TIMEOUT"`
 	StripANSI        bool          `help:"Strip ANSI sequences when reading from STDIN" default:"true" negatable:"" env:"GUM_INPUT_STRIP_ANSI"`
+	Mouse            bool          `help:"Enable the mouse, using the full screen" default:"false" negatable:"" group:"Mouse Flags" env:"GUM_INPUT_MOUSE,GUM_MOUSE"`
 	Padding          string        `help:"Padding" default:"${defaultPadding}" group:"Style Flags" env:"GUM_INPUT_PADDING"`
 }

@@ -194,8 +194,9 @@ gum input
 ## Mouse
 
 Use `--mouse` to enable the mouse in `choose`, `confirm`, `file`, `filter`,
-`pager`, `table` and `tree`. They then use the full screen, and selecting text
-usually needs `shift` to be held.
+`input`, `pager`, `table`, `tree` and `write`. They then use the full screen, and
+selecting text, or pasting it with a middle click, usually needs `shift` to be
+held.
 
 ```bash
 gum confirm --mouse && rm file.txt
@@ -205,8 +206,9 @@ export GUM_MOUSE=true
 export GUM_CONFIRM_MOUSE=false
 ```
 
-The wheel scrolls lists and the pager, and clicking a button of `confirm`
-answers it. In lists, clicks can be bound to actions with `--mouse.left`,
+The wheel scrolls lists, the pager and the text of `write`. Clicking a button of
+`confirm` answers it, and clicking text in `input` and `write` moves the cursor
+there. In lists, clicks can be bound to actions with `--mouse.left`,
 `--mouse.middle`, `--mouse.right`, and `--mouse.left-double` and the like for
 double clicks. By default, a left click moves the cursor, a double click submits,
 and a right click does what the last column says:

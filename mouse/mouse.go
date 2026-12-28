@@ -3,8 +3,10 @@ package mouse
 
 import (
 	"time"
+	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/rivo/uniseg"
 )
 
 const (
@@ -45,6 +47,22 @@ func WheelDelta(msg tea.MouseWheelMsg) int {
 	}
 }
 
+// RuneAt returns the index of the rune of a line of text that is drawn at column
+// x, or the number of runes if the text ends before it.
+func RuneAt(text string, x int) int {
+	index, state := 0, -1
+	for text != "" {
+		var cluster string
+		var width int
+		cluster, text, width, state = uniseg.FirstGraphemeClusterInString(text, state)
+		if x -= width; x < 0 {
+			break
+		}
+		index += utf8.RuneCountInString(cluster)
+	}
+	return index
+}
+
 // Options is a flag set binding clicks to the actions of a command.
 //
 // A command embeds it with a prefix, sets the actions it supports with
@@ -82,8 +100,9 @@ type Clicks struct {
 }
 
 // Resolve returns the action bound to a click of button on target at the given
-// time, and whether it is that of a double click. The first click of a double click resolves to the single action. If
-// no double action is bound, every click resolves to the single one.
+// time, and whether it is that of a double click. The first click of a double
+// click resolves to the single action. If no double action is bound, every click
+// resolves to the single one.
 func (c *Clicks) Resolve(o Options, button tea.MouseButton, target int, now time.Time) (action string, isDouble bool) {
 	single, double := o.actions(button)
 	isDouble = double != None &&
