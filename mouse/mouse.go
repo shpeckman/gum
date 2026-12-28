@@ -34,6 +34,16 @@ func Enable(v *tea.View) {
 	v.MouseMode = tea.MouseModeCellMotion
 }
 
+// Closed returns the empty view of a program that is ending, given whether it
+// uses the full screen. The program leaves that by itself when it ends. If the
+// view did, the terminal would be asked for its keyboard mode again, and the
+// answer could end up in the shell.
+func Closed(fullScreen bool) tea.View {
+	v := tea.NewView("")
+	v.AltScreen = fullScreen
+	return v
+}
+
 // WheelDelta returns the number of rows to scroll down by for a step of the
 // wheel, negative to scroll up.
 func WheelDelta(msg tea.MouseWheelMsg) int {

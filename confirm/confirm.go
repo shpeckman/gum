@@ -176,7 +176,7 @@ func inside(s lipgloss.Style, block string, x, y int) bool {
 
 func (m model) View() tea.View {
 	if m.quitting {
-		return tea.NewView("")
+		return mouse.Closed(m.mouse)
 	}
 
 	affStyle, negStyle := m.buttonStyles()
