@@ -271,3 +271,5 @@ func (f *messageField) bindings() []key.Binding {
 	}
 	return list
 }
+
+func (f *messageField) canLeave() bool { return f.mode != nil }
