@@ -1,0 +1,75 @@
+// Package mouse provides configurable mouse bindings for commands.
+package mouse
+
+import (
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+)
+
+const (
+	// None is the action of a click that is not bound to anything.
+	None = "none"
+
+	// WheelRows is the number of rows to scroll by for each step of the wheel.
+	WheelRows = 3
+
+	doubleClickInterval = 400 * time.Millisecond
+)
+
+// Options is a flag set binding clicks to the actions of a command.
+//
+// A command embeds it with a prefix, sets the actions it supports with
+// `set:"mouseActions=…"`, and binds clicks by default with
+// `set:"defaultMouseLeft=…"` and the like.
+type Options struct {
+	Left         string `help:"Action of a left click (${enum})" enum:"${mouseActions}" default:"${defaultMouseLeft}" group:"Mouse Flags" env:"LEFT"`
+	LeftDouble   string `help:"Action of a left double click" enum:"${mouseActions}" default:"${defaultMouseLeftDouble}" group:"Mouse Flags" env:"LEFT_DOUBLE"`
+	Middle       string `help:"Action of a middle click" enum:"${mouseActions}" default:"${defaultMouseMiddle}" group:"Mouse Flags" env:"MIDDLE"`
+	MiddleDouble string `help:"Action of a middle double click" enum:"${mouseActions}" default:"${defaultMouseMiddleDouble}" group:"Mouse Flags" env:"MIDDLE_DOUBLE"`
+	Right        string `help:"Action of a right click" enum:"${mouseActions}" default:"${defaultMouseRight}" group:"Mouse Flags" env:"RIGHT"`
+	RightDouble  string `help:"Action of a right double click" enum:"${mouseActions}" default:"${defaultMouseRightDouble}" group:"Mouse Flags" env:"RIGHT_DOUBLE"`
+}
+
+// actions returns the actions of a single and a double click of a button.
+func (o Options) actions(button tea.MouseButton) (single, double string) {
+	switch button {
+	case tea.MouseLeft:
+		return o.Left, o.LeftDouble
+	case tea.MouseMiddle:
+		return o.Middle, o.MiddleDouble
+	case tea.MouseRight:
+		return o.Right, o.RightDouble
+	default:
+		return None, None
+	}
+}
+
+// Clicks resolves clicks to actions, telling single from double clicks. The
+// zero value is ready to use.
+type Clicks struct {
+	button tea.MouseButton
+	target int
+	at     time.Time
+}
+
+// Resolve returns the action bound to a click of button on target at the given
+// time. The first click of a double click resolves to the single action. If
+// no double action is bound, every click resolves to the single one.
+func (c *Clicks) Resolve(o Options, button tea.MouseButton, target int, now time.Time) string {
+	single, double := o.actions(button)
+	isDouble := double != None &&
+		!c.at.IsZero() &&
+		c.button == button &&
+		c.target == target &&
+		now.Sub(c.at) <= doubleClickInterval
+	if isDouble {
+		c.Reset()
+		return double
+	}
+	*c = Clicks{button: button, target: target, at: now}
+	return single
+}
+
+// Reset forgets the last click, so the next one is a single click.
+func (c *Clicks) Reset() { *c = Clicks{} }

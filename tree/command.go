@@ -47,6 +47,8 @@ func (o Options) Run() error {
 		showHelp:        o.ShowHelp,
 		help:            help.New(),
 		keymap:          defaultKeymap(),
+		mouse:           o.Mouse,
+		mouseBindings:   o.MouseBindings,
 		cursorStyle:     o.CursorStyle.ToLipgloss(),
 		headerStyle:     o.HeaderStyle.ToLipgloss(),
 		prefixStyle:     o.PrefixStyle.ToLipgloss(),

@@ -4,9 +4,11 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"charm.land/bubbles/v2/help"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/gum/v2/mouse"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -186,5 +188,111 @@ func TestView(t *testing.T) {
 	expect = "      …\n>     …"
 	if got := screen(tm); got != expect {
 		t.Errorf("expected:\n%s\ngot:\n%s", expect, got)
+	}
+}
+
+func newMouseModel(height int, expanded bool) model {
+	m := newModel(sample, height, expanded)
+	m.mouse = true
+	m.header = "Pick:"
+	m.padding = []int{1, 0, 0, 3}
+	m.mouseBindings = mouse.Options{
+		Left: actionFocus, LeftDouble: actionSubmit,
+		Middle: mouse.None, MiddleDouble: actionToggleAll,
+		Right: actionToggle, RightDouble: mouse.None,
+	}
+	return m
+}
+
+// Screen position of the first row and of the prefix of a root node, with the
+// padding, header and cursor of newMouseModel.
+const (
+	firstRow     = 2
+	prefixColumn = 5
+	labelColumn  = 7
+)
+
+func TestClick(t *testing.T) {
+	left := func(x, row int) tea.Mouse { return tea.Mouse{X: x, Y: firstRow + row, Button: tea.MouseLeft} }
+	right := func(x, row int) tea.Mouse { return tea.Mouse{X: x, Y: firstRow + row, Button: tea.MouseRight} }
+	middle := func(x, row int) tea.Mouse { return tea.Mouse{X: x, Y: firstRow + row, Button: tea.MouseMiddle} }
+
+	for name, tt := range map[string]struct {
+		height    int
+		expanded  bool
+		keys      []rune
+		clicks    []tea.Mouse
+		current   string
+		visible   int
+		submitted bool
+	}{
+		"left focuses":              {clicks: []tea.Mouse{left(labelColumn, 1)}, current: "f", visible: 2},
+		"left beyond the label":     {clicks: []tea.Mouse{left(50, 1)}, current: "f", visible: 2},
+		"double left submits":       {clicks: []tea.Mouse{left(labelColumn, 1), left(labelColumn, 1)}, current: "f", visible: 2, submitted: true},
+		"left on two items":         {clicks: []tea.Mouse{left(labelColumn, 1), left(labelColumn, 0)}, current: "a", visible: 2},
+		"prefix toggles":            {clicks: []tea.Mouse{left(prefixColumn, 0)}, current: "a", visible: 4},
+		"prefix keeps toggling":     {clicks: []tea.Mouse{left(prefixColumn, 0), left(prefixColumn+1, 0)}, current: "a", visible: 2},
+		"nested prefix":             {expanded: true, clicks: []tea.Mouse{left(prefixColumn+2, 1)}, current: "a/b", visible: 4},
+		"leaf prefix focuses":       {clicks: []tea.Mouse{left(prefixColumn, 1)}, current: "f", visible: 2},
+		"right toggles":             {clicks: []tea.Mouse{right(labelColumn, 0)}, current: "a", visible: 4},
+		"unbound middle":            {clicks: []tea.Mouse{middle(labelColumn, 1)}, current: "a", visible: 2},
+		"double middle toggles all": {clicks: []tea.Mouse{middle(labelColumn, 0), middle(labelColumn, 0)}, current: "a", visible: 6},
+		"header":                    {clicks: []tea.Mouse{left(labelColumn, -1)}, current: "a", visible: 2},
+		"below the tree":            {clicks: []tea.Mouse{left(labelColumn, 2)}, current: "a", visible: 2},
+		"below the window":          {height: 3, expanded: true, clicks: []tea.Mouse{left(labelColumn, 3)}, current: "a", visible: 6},
+		"scrolled":                  {height: 3, expanded: true, keys: []rune{'G'}, clicks: []tea.Mouse{left(labelColumn, 0)}, current: "a/b/d", visible: 6},
+		"interrupted double click":  {clicks: []tea.Mouse{left(labelColumn, 1), left(labelColumn, -1), left(labelColumn, 1)}, current: "f", visible: 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			height := tt.height
+			if height == 0 {
+				height = 10
+			}
+			m := press(newMouseModel(height, tt.expanded), tt.keys...)
+			now := time.Now()
+			for _, c := range tt.clicks {
+				m.click(c, now)
+			}
+			if got := m.nodes[m.current()].value; got != tt.current {
+				t.Errorf("expected cursor on %q, got %q", tt.current, got)
+			}
+			if got := len(m.visible); got != tt.visible {
+				t.Errorf("expected %d visible nodes, got %d", tt.visible, got)
+			}
+			if m.submitted != tt.submitted {
+				t.Errorf("expected submitted to be %v", tt.submitted)
+			}
+		})
+	}
+}
+
+func TestWheel(t *testing.T) {
+	m := newMouseModel(2, true)
+	for i, tt := range []struct {
+		button        tea.MouseButton
+		offset, index int
+	}{
+		{tea.MouseWheelUp, 0, 0},
+		{tea.MouseWheelDown, 3, 3},
+		{tea.MouseWheelDown, 4, 4},
+		{tea.MouseWheelDown, 4, 4},
+		{tea.MouseWheelUp, 1, 2},
+		{tea.MouseWheelLeft, 1, 2},
+		{tea.MouseWheelUp, 0, 1},
+	} {
+		tm, _ := m.Update(tea.MouseWheelMsg{Button: tt.button})
+		m = tm.(model)
+		if m.offset != tt.offset || m.index != tt.index {
+			t.Errorf("step %d: expected offset %d and index %d, got %d and %d", i, tt.offset, tt.index, m.offset, m.index)
+		}
+	}
+}
+
+func TestMouseMode(t *testing.T) {
+	if v := newModel(sample, 10, false).View(); v.AltScreen || v.MouseMode != tea.MouseModeNone {
+		t.Error("expected an inline view without the mouse")
+	}
+	if v := newMouseModel(10, false).View(); !v.AltScreen || v.MouseMode != tea.MouseModeCellMotion {
+		t.Error("expected a full screen view with the mouse")
 	}
 }
