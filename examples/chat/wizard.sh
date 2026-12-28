@@ -20,17 +20,21 @@ INPUT=$(cat)
 missing() { jq -e --arg id "$1" '.answers | has($id) | not' <<< "$INPUT" > /dev/null; }
 answer() { jq -r --arg id "$1" '.answers[$id]' <<< "$INPUT"; }
 
-if missing name; then
+if missing intro; then
+    echo '{"id": "intro", "type": "note", "message": "Welcome!", "description": "A few questions, and nothing is created for real."}'
+elif missing name; then
     echo '{"id": "name", "message": "What is the project called?", "placeholder": "bubble-gum"}'
 elif [ -z "$(answer name)" ]; then
-    echo "The project needs a name, go back to enter one." >&2
-    exit 1
+    # Repeating a step with an error rejects its answer.
+    echo '{"id": "name", "message": "What is the project called?", "placeholder": "bubble-gum", "error": "The project needs a name."}'
 elif missing language; then
     echo '{"id": "language", "type": "choose", "message": "Which language?", "options": ["Go", "Rust", "Bash"]}'
 elif [ "$(answer language)" != "Bash" ] && missing extras; then
     echo '{"id": "extras", "type": "choose", "limit": 0, "message": "Add anything?", "options": ["Tests", "Linter", "Dockerfile"]}'
+elif missing directory; then
+    echo '{"id": "directory", "type": "file", "directory": true, "message": "Where should it go?", "description": "Pick . for the directory shown."}'
 elif missing git; then
     echo '{"id": "git", "type": "confirm", "message": "Create a git repository?"}'
 else
-    jq -c '{done: true, message: "Create \(.answers.name)?"}' <<< "$INPUT"
+    jq -c '{done: true, message: "Create \(.answers.name) in \(.answers.directory)?"}' <<< "$INPUT"
 fi

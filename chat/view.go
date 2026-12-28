@@ -29,6 +29,18 @@ func styled(text string, width int, s lipgloss.Style) []string {
 	return lines
 }
 
+// question returns the lines that ask a step.
+func (m *model) question(s step) []string {
+	var lines []string
+	if s.Message != "" {
+		lines = styled(s.Message, m.width, m.questionStyle)
+	}
+	if s.Description != "" {
+		lines = append(lines, styled(s.Description, m.width, m.look.subdued)...)
+	}
+	return lines
+}
+
 // render updates the lines of an exchange, unless they are up to date.
 func (m *model) render(e *exchange) {
 	if e.lines != nil && e.width == m.width {
@@ -37,8 +49,12 @@ func (m *model) render(e *exchange) {
 	e.width = m.width
 	e.lines = nil
 
-	if e.step.Message != "" {
-		e.lines = styled(e.step.Message, m.width, m.questionStyle)
+	e.lines = m.question(e.step)
+	if e.step.Type == typeNote {
+		// There is no answer to show, or to click on to go back.
+		e.answers = [2]int{0, len(e.lines)}
+		e.lines = append(e.lines, "")
+		return
 	}
 	e.answers[0] = len(e.lines)
 	prompt := m.prompt
@@ -108,9 +124,7 @@ func (m *model) refresh() {
 	}
 	switch m.phase {
 	case asking, finished:
-		if m.step.Message != "" {
-			lines = append(lines, styled(m.step.Message, m.width, m.questionStyle)...)
-		}
+		lines = append(lines, m.question(m.step)...)
 	case failed:
 		lines = append(lines, styled(m.err.Error(), m.width, m.errorStyle)...)
 	case waiting:
@@ -156,7 +170,15 @@ func (m *model) headerHeight() int { return height(m.headerView()) }
 func (m *model) footer() string {
 	switch {
 	case m.phase == asking && m.field != nil:
-		return m.field.view()
+		view := m.field.view()
+		if m.problem == "" {
+			return view
+		}
+		problem := strings.Join(styled(m.problem, m.width, m.errorStyle), "\n")
+		if view == "" {
+			return problem
+		}
+		return view + "\n" + problem
 	case m.phase == waiting && m.ticks >= spinnerTicks:
 		return m.spinner.View()
 	case m.phase == waiting:
@@ -188,7 +210,7 @@ func (m *model) helpView() string {
 	}
 	if m.phase == waiting && len(m.history) > 0 {
 		bindings = append(bindings, m.keymap.Stop)
-	} else if f, ok := m.field.(*messageField); ok && m.phase == asking && f.mode != nil {
+	} else if f, ok := m.field.(leaver); ok && m.phase == asking && f.canLeave() {
 		bindings = append(bindings, m.keymap.Leave)
 	} else {
 		bindings = append(bindings, m.keymap.Quit)

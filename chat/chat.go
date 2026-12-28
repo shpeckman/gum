@@ -86,7 +86,8 @@ type model struct {
 	field     field
 	handler   *handler // the running one, nil if there is none
 	err       error
-	submitted bool // the wizard is complete
+	problem   string // why the last answer is rejected
+	submitted bool   // the wizard is complete
 	quitting  bool
 
 	width, height int
@@ -170,8 +171,8 @@ func (m *model) handle(msg tea.Msg) tea.Cmd {
 	case tea.MouseWheelMsg:
 		at := msg.Mouse()
 		if _, ok := m.inField(at.X, at.Y); ok {
-			if choose, ok := m.field.(*chooseField); ok {
-				choose.update(msg)
+			if f, ok := m.field.(scroller); ok {
+				f.scroll(mouse.WheelDelta(msg))
 				return nil
 			}
 		}
@@ -198,7 +199,7 @@ func (m *model) press(msg tea.KeyPressMsg) tea.Cmd {
 		if m.phase == waiting && len(m.history) > 0 {
 			return m.stop()
 		}
-		if f, ok := m.field.(*messageField); ok && m.phase == asking && f.leave() {
+		if f, ok := m.field.(leaver); ok && m.phase == asking && f.leave() {
 			return nil
 		}
 		m.quitting = true
@@ -248,6 +249,7 @@ func (m *model) message() step {
 func (m *model) ask(s step, initial any) tea.Cmd {
 	m.phase = asking
 	m.step = s
+	m.problem = ""
 	if m.wizard {
 		m.field = newField(s, initial, m.look, m.width, m.fieldHeight())
 	} else {
@@ -330,10 +332,28 @@ func (m *model) exited() tea.Cmd {
 		m.phase = finished
 		return nil
 	}
+	if next.Error != "" && len(m.history) > 0 && m.last().step.ID == next.ID {
+		return m.reask(next)
+	}
 	if slices.ContainsFunc(m.history, func(e *exchange) bool { return e.step.ID == next.ID }) {
 		return m.fail(fmt.Errorf("the command asked for %q again", next.ID))
 	}
 	return m.ask(next, next.Value)
+}
+
+// reask takes back the last answer, which the handler rejected, and lets the
+// user change it.
+func (m *model) reask(s step) tea.Cmd {
+	rejected := m.last()
+	m.history = m.history[:len(m.history)-1]
+	initial := s.Value
+	if s.accepts(rejected.step) {
+		initial = rejected.answer
+	}
+	cmd := m.ask(s, initial)
+	m.problem = s.Error
+	m.view.GotoBottom()
+	return cmd
 }
 
 // fail shows an error of the handler.

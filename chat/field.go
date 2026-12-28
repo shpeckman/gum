@@ -2,8 +2,6 @@ package chat
 
 import (
 	"fmt"
-	"slices"
-	"strings"
 	"time"
 
 	"charm.land/bubbles/v2/key"
@@ -11,7 +9,6 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/gum/v2/cursor"
-	"charm.land/gum/v2/mouse"
 	"charm.land/gum/v2/style"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -34,6 +31,17 @@ type field interface {
 	bindings() []key.Binding
 }
 
+// scroller is a field that the wheel of the mouse scrolls.
+type scroller interface{ scroll(rows int) }
+
+// leaver is a field with something to leave before quitting, such as a search.
+type leaver interface {
+	// canLeave returns whether there is something to leave right now.
+	canLeave() bool
+	// leave returns whether there was something to leave.
+	leave() bool
+}
+
 // fieldStyle is how fields look.
 type fieldStyle struct {
 	prompt      string
@@ -54,6 +62,10 @@ func newField(s step, initial any, look fieldStyle, width, height int) field {
 	case typeConfirm:
 		answer, ok := initial.(bool)
 		f = &confirmField{step: s, yes: answer || !ok, look: look}
+	case typeNote:
+		f = noteField{}
+	case typeFile:
+		f = newFileField(s, toText(initial), look)
 	case typePassword:
 		f = newPasswordField(s, toText(initial), look)
 	default:
@@ -178,165 +190,23 @@ func (f *passwordField) view() string            { return f.input.View() }
 func (f *passwordField) answer() any             { return f.input.Value() }
 func (f *passwordField) bindings() []key.Binding { return []key.Binding{submitKey} }
 
-var (
-	upKey     = key.NewBinding(key.WithKeys("up", "k", "ctrl+p"))
-	downKey   = key.NewBinding(key.WithKeys("down", "j", "ctrl+n"))
-	homeKey   = key.NewBinding(key.WithKeys("home", "g"))
-	endKey    = key.NewBinding(key.WithKeys("end", "G"))
-	moveKey   = key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↓↑", "navigate"))
-	toggleKey = key.NewBinding(key.WithKeys("space", "x", "tab"), key.WithHelp("x", "toggle"))
-)
+var continueKey = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "continue"))
 
-// maxOptions is the largest number of options to show at once.
-const maxOptions = 10
+// noteField only waits for the user to have read the message of the step.
+type noteField struct{}
 
-// chooseField asks to pick one or more options.
-type chooseField struct {
-	step     step
-	selected []bool
-	index    int
-	offset   int // first option shown
-	width    int
-	height   int
-	clicks   mouse.Clicks
-	look     fieldStyle
+func (noteField) focus() tea.Cmd { return nil }
+
+func (noteField) update(msg tea.Msg) (bool, tea.Cmd) {
+	press, ok := msg.(tea.KeyPressMsg)
+	return ok && key.Matches(press, continueKey), nil
 }
 
-func newChooseField(s step, initial any, look fieldStyle) *chooseField {
-	f := &chooseField{step: s, selected: make([]bool, len(s.Options)), look: look}
-
-	var picked []string
-	switch initial := initial.(type) {
-	case string:
-		picked = []string{initial}
-	case []string:
-		picked = initial
-	case []any: // decoded from JSON
-		for _, option := range initial {
-			picked = append(picked, fmt.Sprint(option))
-		}
-	}
-	for i := len(s.Options) - 1; i >= 0; i-- {
-		if !slices.Contains(picked, s.Options[i]) {
-			continue
-		}
-		f.index = i
-		if s.multiple() {
-			f.toggle(i)
-		}
-	}
-	return f
-}
-
-// toggle selects or deselects an option, unless that exceeds the limit.
-func (f *chooseField) toggle(i int) {
-	count := 0
-	for _, selected := range f.selected {
-		if selected {
-			count++
-		}
-	}
-	if f.selected[i] || count < f.step.limit() {
-		f.selected[i] = !f.selected[i]
-	}
-}
-
-// move puts the cursor on an option, as close to the given one as possible.
-func (f *chooseField) move(index int) {
-	f.index = min(max(index, 0), len(f.step.Options)-1)
-	f.offset = min(max(f.offset, f.index-f.height+1), f.index)
-	f.offset = min(f.offset, max(len(f.step.Options)-f.height, 0))
-}
-
-func (f *chooseField) focus() tea.Cmd { return nil }
-
-func (f *chooseField) update(msg tea.Msg) (bool, tea.Cmd) {
-	switch msg := msg.(type) {
-	case tea.MouseWheelMsg:
-		f.move(f.index + mouse.WheelDelta(msg))
-	case tea.KeyPressMsg:
-		count := len(f.step.Options)
-		switch {
-		case key.Matches(msg, submitKey):
-			return true, nil
-		case key.Matches(msg, upKey):
-			f.move((f.index - 1 + count) % count)
-		case key.Matches(msg, downKey):
-			f.move((f.index + 1) % count)
-		case key.Matches(msg, homeKey):
-			f.move(0)
-		case key.Matches(msg, endKey):
-			f.move(count - 1)
-		case key.Matches(msg, toggleKey) && f.step.multiple():
-			f.toggle(f.index)
-		}
-	}
-	return false, nil
-}
-
-func (f *chooseField) click(_, y int, now time.Time) bool {
-	i := f.offset + y
-	if i >= len(f.step.Options) {
-		return false
-	}
-	f.move(i)
-	if f.step.multiple() {
-		f.toggle(i)
-		return false
-	}
-	bindings := mouse.Options{Left: mouse.Focus, LeftDouble: mouse.Submit}
-	action, _ := f.clicks.Resolve(bindings, tea.MouseLeft, i, now)
-	return action == mouse.Submit
-}
-
-func (f *chooseField) resize(width, height int) {
-	f.width = width
-	f.height = max(min(height, maxOptions, len(f.step.Options)), 1)
-	f.move(f.index)
-}
-
-func (f *chooseField) view() string {
-	rows := make([]string, 0, f.height)
-	for i := f.offset; i < min(f.offset+f.height, len(f.step.Options)); i++ {
-		row := strings.Repeat(" ", lipgloss.Width(f.look.prompt))
-		if i == f.index {
-			row = f.look.prompt
-		}
-		if f.step.multiple() {
-			if f.selected[i] {
-				row += "✓ "
-			} else {
-				row += "• "
-			}
-		}
-		row = ansi.Truncate(row+oneLine(f.step.Options[i]), f.width, "…")
-		if i == f.index || f.selected[i] {
-			row = f.look.selected.Render(row)
-		}
-		rows = append(rows, row)
-	}
-	return strings.Join(rows, "\n")
-}
-
-func (f *chooseField) answer() any {
-	if !f.step.multiple() {
-		return f.step.Options[f.index]
-	}
-	picked := []string{}
-	for i, option := range f.step.Options {
-		if f.selected[i] {
-			picked = append(picked, option)
-		}
-	}
-	return picked
-}
-
-func (f *chooseField) bindings() []key.Binding {
-	if f.step.multiple() {
-		return []key.Binding{submitKey, toggleKey, moveKey}
-	}
-	return []key.Binding{submitKey, moveKey}
-}
+func (noteField) click(int, int, time.Time) bool { return false }
+func (noteField) resize(int, int)                {}
+func (noteField) view() string                   { return "" }
+func (noteField) answer() any                    { return true }
+func (noteField) bindings() []key.Binding        { return []key.Binding{continueKey} }
 
 var (
 	yesKey    = key.NewBinding(key.WithKeys("y", "Y"))

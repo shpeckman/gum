@@ -502,11 +502,23 @@ ANSWERS=$(gum chat --json -- bash wizard.sh) && jq -r .name <<< "$ANSWERS"
 | `password` | text, hidden on screen                    | `placeholder`                       |
 | `choose`   | an option, or a list if `limit` is not 1  | `options`, `limit` (0 for no limit) |
 | `confirm`  | `true` or `false`                         | `affirmative`, `negative`           |
+| `file`     | the full path of a file                   | `path` to start in, `directory`     |
+| `note`     | `true`, only shows its text               |                                     |
 
-Every step needs an `id` and can have a `message` and an initial `value`. Going
-back drops the later answers, so the command can branch on earlier ones. It
-should leave any real work until the answers are printed, which only happens once
-the wizard is finished. They include passwords as plain text.
+With `directory` set to `true`, `file` asks for a directory instead. In `choose`,
+`/` searches the options.
+
+To reject the last answer, print its step again with an `error`. It is shown below
+the question, with the answer still there to change:
+
+```json
+{"id": "name", "message": "Project name?", "error": "Already exists"}
+```
+
+Every step needs an `id` and can have a `message`, a `description` and an initial
+`value`. Going back drops the later answers, so the command can branch on earlier
+ones. It should leave any real work until the answers are printed, which only
+happens once the wizard is finished. They include passwords as plain text.
 
 See [`examples/chat`](./examples/chat/) for a wizard, and chats with a language
 model and with several roles.

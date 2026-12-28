@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -15,6 +17,8 @@ const (
 	typePassword = "password"
 	typeChoose   = "choose"
 	typeConfirm  = "confirm"
+	typeFile     = "file"
+	typeNote     = "note"
 )
 
 // step is something the user is asked for. Handlers of wizards print one as
@@ -23,12 +27,16 @@ type step struct {
 	ID          string   `json:"id"`
 	Type        string   `json:"type"`
 	Message     string   `json:"message"`
+	Description string   `json:"description"`
+	Error       string   `json:"error"` // why the last answer is rejected
 	Placeholder string   `json:"placeholder"`
 	Value       any      `json:"value"` // initial answer
 	Options     []string `json:"options"`
 	Limit       *int     `json:"limit"` // choose: 1 if missing, no limit if 0
 	Affirmative string   `json:"affirmative"`
 	Negative    string   `json:"negative"`
+	Path        string   `json:"path"`      // file: directory to start in
+	Directory   bool     `json:"directory"` // file: pick a directory
 	Done        bool     `json:"done"`
 }
 
@@ -47,6 +55,8 @@ func parseStep(output string) (step, error) {
 	}
 
 	s.Message = strings.TrimSpace(clean(s.Message))
+	s.Description = strings.TrimSpace(clean(s.Description))
+	s.Error = strings.TrimSpace(clean(s.Error))
 	if s.Done {
 		return s, nil
 	}
@@ -68,6 +78,19 @@ func parseStep(output string) (step, error) {
 		if len(s.Options) == 0 {
 			return s, fmt.Errorf(`step %q has no "options"`, s.ID)
 		}
+	case typeNote:
+		if s.Message == "" && s.Description == "" {
+			return s, fmt.Errorf(`step %q has no "message"`, s.ID)
+		}
+	case typeFile:
+		path, err := filepath.Abs(s.Path)
+		if err != nil {
+			return s, fmt.Errorf("step %q has an invalid path: %w", s.ID, err)
+		}
+		if info, err := os.Stat(path); err != nil || !info.IsDir() {
+			return s, fmt.Errorf("step %q starts in %q, which is not a directory", s.ID, clean(s.Path))
+		}
+		s.Path = path
 	default:
 		return s, fmt.Errorf("step %q has an unknown type: %q", s.ID, s.Type)
 	}
@@ -88,6 +111,11 @@ func (s step) limit() int {
 
 // multiple returns whether the answer is a list.
 func (s step) multiple() bool { return s.Limit != nil && *s.Limit != 1 }
+
+// accepts returns whether an answer to another step can be the initial one here.
+func (s step) accepts(other step) bool {
+	return s.Type == other.Type && s.multiple() == other.multiple()
+}
 
 // display returns an answer to the step the way the conversation shows it.
 func (s step) display(answer any) string {
