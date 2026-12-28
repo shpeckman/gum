@@ -102,6 +102,8 @@ func (s step) display(answer any) string {
 			return "none"
 		}
 		return oneLine(strings.Join(answer, ", "))
+	case draft:
+		return clean(answer.text)
 	case string:
 		if s.Type == typePassword {
 			return strings.Repeat("•", len([]rune(answer)))
@@ -120,7 +122,8 @@ func oneLine(s string) string {
 // exchange is a step the user answered. In a chat, the handler replied to it.
 type exchange struct {
 	step     step
-	answer   any // a string, a []string or a bool, depending on the step
+	answer   any // a string, a draft, a []string or a bool, depending on the step
+	to       *target
 	reply    string
 	complete bool // the reply is not being streamed
 
@@ -152,17 +155,31 @@ func encodeAnswers(history []*exchange) string {
 // message is a part of a chat.
 type message struct {
 	Role    string `json:"role"`
+	Name    string `json:"name,omitempty"` // of the role that replied
 	Content string `json:"content"`
 }
 
-// messages returns the parts of a chat.
+// text returns the message of the user, without the name it starts with in some
+// modes.
+func (e *exchange) text() string {
+	if d, ok := e.answer.(draft); ok {
+		_, text := d.split()
+		return text
+	}
+	text, _ := e.answer.(string)
+	return text
+}
+
+// messages returns the parts of a chat, leaving out local commands.
 func messages(history []*exchange) []message {
 	list := make([]message, 0, 2*len(history)) //nolint:mnd
 	for _, e := range history {
-		text, _ := e.answer.(string)
-		list = append(list, message{"user", text})
+		if e.to.local {
+			continue
+		}
+		list = append(list, message{Role: "user", Content: e.text()})
 		if e.reply != "" {
-			list = append(list, message{"assistant", e.reply})
+			list = append(list, message{Role: "assistant", Name: e.to.name, Content: e.reply})
 		}
 	}
 	return list
@@ -170,10 +187,14 @@ func messages(history []*exchange) []message {
 
 // transcript returns a chat as text.
 func transcript(history []*exchange) string {
-	labels := map[string]string{"user": "User: ", "assistant": "Assistant: "}
+	labels := map[string]string{"user": "User", "assistant": "Assistant"}
 	var parts []string
 	for _, m := range messages(history) {
-		parts = append(parts, labels[m.Role]+m.Content)
+		label := labels[m.Role]
+		if m.Name != "" {
+			label = m.Name
+		}
+		parts = append(parts, label+": "+m.Content)
 	}
 	return strings.Join(parts, "\n\n")
 }
@@ -181,9 +202,8 @@ func transcript(history []*exchange) string {
 // chatInput returns what the handler of a chat reads. A first message is passed
 // as is, so that any command that reads a prompt works.
 func chatInput(history []*exchange) string {
-	if len(history) == 1 {
-		text, _ := history[0].answer.(string)
-		return text + "\n"
+	if list := messages(history); len(list) == 1 && !history[len(history)-1].to.local {
+		return list[0].Content + "\n"
 	}
 	return transcript(history) + "\n"
 }

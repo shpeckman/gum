@@ -41,6 +41,8 @@ type fieldStyle struct {
 	cursorStyle style.Styles
 	promptStyle lipgloss.Style
 	selected    lipgloss.Style
+	subdued     lipgloss.Style
+	problem     lipgloss.Style
 }
 
 // newField returns the field for a step, filled with the given answer.
@@ -90,22 +92,25 @@ func newTextField(s step, look fieldStyle) *textField {
 		key.WithKeys("ctrl+j", "shift+enter", "alt+enter"),
 		key.WithHelp("ctrl+j", "new line"),
 	)
-	a.SetPromptFunc(lipgloss.Width(look.prompt), func(info textarea.PromptInfo) string {
-		if info.LineNumber == 0 {
-			return look.prompt
-		}
-		return ""
-	})
-
 	styles := a.Styles()
-	styles.Focused = textarea.StyleState{
-		Placeholder: lipgloss.NewStyle().Foreground(lipgloss.Color("240")),
-		Prompt:      look.promptStyle,
-	}
+	styles.Focused = textarea.StyleState{Placeholder: look.subdued, Prompt: look.promptStyle}
 	styles.Blurred = styles.Focused
 	a.SetStyles(styles)
 	cursor.TextArea(&a, look.cursorMode, look.cursorStyle)
-	return &textField{area: a}
+	f := &textField{area: a}
+	f.setPrompt(look.prompt)
+	return f
+}
+
+// setPrompt changes what is before the first line. The field has to be resized
+// afterwards.
+func (f *textField) setPrompt(prompt string) {
+	f.area.SetPromptFunc(lipgloss.Width(prompt), func(info textarea.PromptInfo) string {
+		if info.LineNumber == 0 {
+			return prompt
+		}
+		return ""
+	})
 }
 
 func (f *textField) focus() tea.Cmd { return f.area.Focus() }

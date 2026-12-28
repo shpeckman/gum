@@ -14,6 +14,7 @@ import (
 	"charm.land/gum/v2/internal/timeout"
 	"charm.land/gum/v2/internal/tty"
 	"charm.land/gum/v2/style"
+	"charm.land/lipgloss/v2"
 )
 
 // Run provides a shell script interface for conversations with a command.
@@ -27,8 +28,12 @@ func (o Options) Run() error {
 	defer group.Wait()
 	defer stop()
 
+	initial, err := o.model(runner{ctx: handlers, group: &group})
+	if err != nil {
+		return err
+	}
 	tm, err := tea.NewProgram(
-		o.model(runner{ctx: handlers, command: o.Command, group: &group}),
+		initial,
 		tea.WithOutput(os.Stderr),
 		tea.WithContext(ctx),
 	).Run()
@@ -51,10 +56,18 @@ func (o Options) Run() error {
 }
 
 // model returns the conversation before it starts.
-func (o Options) model(r runner) model {
+func (o Options) model(r runner) (model, error) {
+	roles, commands, err := o.targets()
+	if err != nil {
+		return model{}, err
+	}
 	top, right, bottom, left := style.ParsePadding(o.Padding)
 	return model{
 		runner:      r,
+		roles:       roles,
+		role:        roles[0],
+		commands:    commands,
+		modes:       modes(roles, commands),
 		wizard:      o.JSON,
 		markdown:    o.Markdown,
 		theme:       o.Theme,
@@ -78,10 +91,12 @@ func (o Options) model(r runner) model {
 			cursorStyle: o.CursorStyle,
 			promptStyle: o.PromptStyle.ToLipgloss(),
 			selected:    o.SelectedStyle.ToLipgloss(),
+			subdued:     lipgloss.NewStyle().Foreground(lipgloss.Color("240")),
+			problem:     o.ErrorStyle.ToLipgloss(),
 		},
 		headerStyle:   o.HeaderStyle.ToLipgloss(),
 		answerStyle:   o.AnswerStyle.ToLipgloss(),
 		questionStyle: o.QuestionStyle.ToLipgloss(),
 		errorStyle:    o.ErrorStyle.ToLipgloss(),
-	}
+	}, nil
 }
