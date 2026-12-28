@@ -42,6 +42,11 @@ type Gum struct {
 	//
 	// $ gum chat -- ollama run phi4-mini
 	//
+	// There can be several roles, addressed by @name, and commands that are run
+	// with /name:
+	//
+	// $ gum chat --role "fast=ollama run phi4-mini" --role "smart=claude -p"
+	//
 	// It can also be the script of a wizard, which reads the answers so far and
 	// prints the next step, both as JSON:
 	//

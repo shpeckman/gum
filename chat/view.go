@@ -41,11 +41,15 @@ func (m *model) render(e *exchange) {
 		e.lines = styled(e.step.Message, m.width, m.questionStyle)
 	}
 	e.answers[0] = len(e.lines)
-	indent := lipgloss.Width(m.prompt)
+	prompt := m.prompt
+	if d, ok := e.answer.(draft); ok {
+		prompt = d.prefix
+	}
+	indent := lipgloss.Width(prompt)
 	for i, line := range styled(e.step.display(e.answer), max(m.width-indent, 1), m.answerStyle) {
 		prefix := strings.Repeat(" ", indent)
 		if i == 0 {
-			prefix = m.look.promptStyle.Render(m.prompt)
+			prefix = m.look.promptStyle.Render(prompt)
 		}
 		e.lines = append(e.lines, prefix+line)
 	}
@@ -55,8 +59,11 @@ func (m *model) render(e *exchange) {
 	if e.reply == "" {
 		return
 	}
+	if e.to.name != "" && !e.to.local {
+		e.lines = append(e.lines, styled(e.to.name, m.width, m.questionStyle)...)
+	}
 	reply := wrap(e.reply, m.width)
-	if e.complete && m.markdown {
+	if e.complete && m.markdown && !e.to.local {
 		if lines, err := renderMarkdown(e.reply, m.theme, m.width); err == nil {
 			reply = lines
 		}
@@ -181,10 +188,12 @@ func (m *model) helpView() string {
 	}
 	if m.phase == waiting && len(m.history) > 0 {
 		bindings = append(bindings, m.keymap.Stop)
+	} else if f, ok := m.field.(*messageField); ok && m.phase == asking && f.mode != nil {
+		bindings = append(bindings, m.keymap.Leave)
 	} else {
 		bindings = append(bindings, m.keymap.Quit)
 	}
-	return "\n" + m.help.ShortHelpView(bindings)
+	return "\n" + ansi.Truncate(m.help.ShortHelpView(bindings), m.width, "…")
 }
 
 // inField returns whether a position on the screen is on the field, and the

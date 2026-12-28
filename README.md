@@ -224,7 +224,8 @@ and a right click does what the last column says:
 With `--limit` or `--no-limit`, clicking the marker of an item toggles it too.
 
 In `chat`, the wheel scrolls the conversation, clicks answer the current step, and
-double clicking an earlier answer goes back to it.
+double clicking an earlier answer goes back to it. Clicking a suggestion completes
+it.
 
 ## Input
 
@@ -438,6 +439,33 @@ as JSON with `--output json`.
 Press `ctrl+z` to go back to your last message and change it, and again to go
 back further. `esc` stops a reply, or quits.
 
+### Roles and commands
+
+Give several commands a name with `--role`, and add commands of your own with
+`--slash`:
+
+```bash
+gum chat --role "fast=ollama run phi4-mini" --role "smart=claude -p" \
+    --slash 'save=cat > "${1:-chat.txt}" && echo Saved'
+```
+
+What a message starts with decides where it goes:
+
+| Message        | Effect                                                  |
+| -------------- | ------------------------------------------------------- |
+| `hello`        | is sent to the current role, the first one at the start |
+| `@smart hello` | is sent to `smart`, only this time                      |
+| `@smart`       | makes `smart` the current role                          |
+| `/save a.txt`  | runs your command, with `a.txt` as `$1`                 |
+
+Matching names show up while typing, `tab` completes them. `esc`, or `backspace`
+at the start, returns to a plain message, and typing `//` or `@@` starts one with
+that character. `/clear`, `/back`, `/retry` and `/quit` are always there.
+
+Roles read the whole chat, including what other roles said. Your commands read it
+too, but their output is only shown and does not become a part of it. Both are run
+by `sh`.
+
 ### Wizards
 
 With `--json`, the command asks the questions. It reads the answers so far, such
@@ -476,8 +504,8 @@ back drops the later answers, so the command can branch on earlier ones. It
 should leave any real work until the answers are printed, which only happens once
 the wizard is finished. They include passwords as plain text.
 
-See [`examples/chat`](./examples/chat/) for a wizard and a chat with a language
-model.
+See [`examples/chat`](./examples/chat/) for a wizard, and chats with a language
+model and with several roles.
 
 ## Style
 

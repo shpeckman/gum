@@ -4,6 +4,11 @@
 //
 // $ gum chat -- ollama run phi4-mini
 //
+// Messages that start with a slash are commands, and with several roles, those
+// that start with an at sign are for a specific one:
+//
+// $ gum chat --role "fast=ollama run phi4-mini" --role "smart=claude -p"
+//
 // It can also be the script of a wizard, which reads the answers so far and
 // prints the next step, both as JSON:
 //
@@ -42,13 +47,14 @@ const (
 )
 
 type keymap struct {
-	Abort, Quit, Stop, Back, Retry, Finish, PageUp, PageDown key.Binding
+	Abort, Quit, Leave, Stop, Back, Retry, Finish, PageUp, PageDown key.Binding
 }
 
 func defaultKeymap() keymap {
 	return keymap{
 		Abort:    key.NewBinding(key.WithKeys("ctrl+c")),
 		Quit:     key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "quit")),
+		Leave:    key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "cancel")),
 		Stop:     key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "stop")),
 		Back:     key.NewBinding(key.WithKeys("ctrl+z"), key.WithHelp("ctrl+z", "back")),
 		Retry:    key.NewBinding(key.WithKeys("enter", "r"), key.WithHelp("enter", "retry")),
@@ -60,13 +66,16 @@ func defaultKeymap() keymap {
 
 // runner starts handlers, and can stop and wait for all of them.
 type runner struct {
-	ctx     context.Context //nolint:containedctx
-	command []string
-	group   *sync.WaitGroup
+	ctx   context.Context //nolint:containedctx
+	group *sync.WaitGroup
 }
 
 type model struct {
 	runner   runner
+	roles    []*target
+	role     *target // plain messages go to this one
+	commands []*target
+	modes    []mode
 	wizard   bool
 	markdown bool
 	theme    string
@@ -189,6 +198,9 @@ func (m *model) press(msg tea.KeyPressMsg) tea.Cmd {
 		if m.phase == waiting && len(m.history) > 0 {
 			return m.stop()
 		}
+		if f, ok := m.field.(*messageField); ok && m.phase == asking && f.leave() {
+			return nil
+		}
 		m.quitting = true
 		return tea.Quit
 	case key.Matches(msg, km.Back):
@@ -221,40 +233,53 @@ func (m *model) updateField(msg tea.Msg) tea.Cmd {
 
 // message returns the step that asks for the next message of a chat.
 func (m *model) message() step {
-	return step{Type: typeText, Placeholder: m.placeholder}
+	placeholder := m.placeholder
+	switch {
+	case placeholder != "":
+	case len(m.roles) > 1:
+		placeholder = "Message " + m.role.name + "..."
+	default:
+		placeholder = "Write a message..."
+	}
+	return step{Type: typeText, Placeholder: placeholder}
 }
 
 // ask lets the user answer a step, starting with the given answer.
 func (m *model) ask(s step, initial any) tea.Cmd {
 	m.phase = asking
 	m.step = s
-	m.field = newField(s, initial, m.look, m.width, m.fieldHeight())
+	if m.wizard {
+		m.field = newField(s, initial, m.look, m.width, m.fieldHeight())
+	} else {
+		m.field = newMessageField(s, initial, m.modes, m.look, m.width, m.fieldHeight())
+	}
 	return m.field.focus()
 }
 
 // submit adds the answer of the user and runs the handler on it.
 func (m *model) submit() tea.Cmd {
 	answer := m.field.answer()
-	if text, ok := answer.(string); ok && !m.wizard && strings.TrimSpace(text) == "" {
-		return nil
+	if m.wizard {
+		return m.sendTo(m.role, answer)
 	}
-	m.history = append(m.history, &exchange{step: m.step, answer: answer})
-	return m.run()
+	return m.send(answer)
 }
 
 // run starts the handler for the conversation so far.
 func (m *model) run() tea.Cmd {
+	to := m.role
 	input := wizardInput(m.history)
 	if !m.wizard {
 		last := m.last()
 		last.reply, last.complete, last.lines = "", false, nil
+		to = last.to
 		input = chatInput(m.history)
 	}
 	m.phase = waiting
 	m.field = nil
 	m.err = nil
 	m.ticks = 0
-	m.handler = startHandler(m.runner.ctx, m.runner.command, input, m.runner.group)
+	m.handler = startHandler(m.runner.ctx, to.command, input, m.runner.group)
 	m.view.GotoBottom()
 	return tea.Batch(m.handler.wait, m.spinner.Tick)
 }
@@ -286,7 +311,7 @@ func (m *model) exited() tea.Cmd {
 	}
 
 	if !m.wizard {
-		if m.last().reply == "" {
+		if m.last().reply == "" && !m.last().to.local {
 			return m.fail(errors.New("the command printed no reply"))
 		}
 		m.last().complete = true
@@ -356,7 +381,13 @@ func (m *model) back(index int) tea.Cmd {
 	e := m.history[index]
 	m.history = m.history[:index]
 	m.view.GotoBottom()
-	return m.ask(e.step, e.answer)
+	if m.wizard {
+		return m.ask(e.step, e.answer)
+	}
+	if _, ok := e.answer.(string); ok {
+		m.role = e.to
+	}
+	return m.ask(m.message(), e.answer)
 }
 
 // scroll moves the conversation down by a number of lines.

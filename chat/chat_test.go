@@ -59,7 +59,11 @@ func start(t *testing.T, script string, flags ...string) *driver {
 		cancel()
 		group.Wait()
 	})
-	d := &driver{t: t, m: o.model(runner{ctx: ctx, command: o.Command, group: &group})}
+	m, err := o.model(runner{ctx: ctx, group: &group})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := &driver{t: t, m: m}
 	d.send(tea.WindowSizeMsg{Width: 60, Height: 24})
 	d.send(startMsg{})
 	return d
@@ -220,10 +224,10 @@ func TestChat(t *testing.T) {
 	d.typing("more")
 	d.enter()
 	want := []message{
-		{"user", "hi"},
-		{"assistant", "[hi]"},
-		{"user", "more"},
-		{"assistant", "[User: hi\n\nAssistant: [hi]\n\nUser: more]"},
+		{"user", "", "hi"},
+		{"assistant", "", "[hi]"},
+		{"user", "", "more"},
+		{"assistant", "", "[User: hi\n\nAssistant: [hi]\n\nUser: more]"},
 	}
 	if got := messages(d.m.history); !reflect.DeepEqual(got, want) {
 		t.Fatalf("messages are %q", got)
