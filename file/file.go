@@ -136,7 +136,7 @@ func (m model) click(at tea.Mouse, now time.Time) (tea.Model, tea.Cmd) {
 		row = -1
 	}
 
-	action := m.clicks.Resolve(m.mouseBindings, at.Button, row, now)
+	action, _ := m.clicks.Resolve(m.mouseBindings, at.Button, row, now)
 	if action == mouse.None || (!ok && action != actionBack && action != mouse.Quit) {
 		return m, nil
 	}

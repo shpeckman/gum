@@ -240,7 +240,7 @@ func (m *model) click(at tea.Mouse, now time.Time) tea.Cmd {
 		}
 	}
 
-	action := m.clicks.Resolve(m.mouseBindings, at.Button, i, now)
+	action, _ := m.clicks.Resolve(m.mouseBindings, at.Button, i, now)
 	if action == mouse.None {
 		return nil
 	}

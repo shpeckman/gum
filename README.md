@@ -191,6 +191,35 @@ gum input
 
 <img alt="Gum input displaying most customization options" width="600" src="https://vhs.charm.sh/vhs-5zb9DlQYA70aL9ZpYLTwKv.gif">
 
+## Mouse
+
+Use `--mouse` to enable the mouse in `choose`, `confirm`, `file`, `filter`,
+`pager`, `table` and `tree`. They then use the full screen, and selecting text
+usually needs `shift` to be held.
+
+```bash
+gum confirm --mouse && rm file.txt
+
+# Always enable the mouse, except in confirm
+export GUM_MOUSE=true
+export GUM_CONFIRM_MOUSE=false
+```
+
+The wheel scrolls lists and the pager, and clicking a button of `confirm`
+answers it. In lists, clicks can be bound to actions with `--mouse.left`,
+`--mouse.middle`, `--mouse.right`, and `--mouse.left-double` and the like for
+double clicks. By default, a left click moves the cursor, a double click submits,
+and a right click does what the last column says:
+
+| Command            | Actions                                                    | Right click |
+| ------------------ | ---------------------------------------------------------- | ----------- |
+| `choose`, `filter` | `none`, `focus`, `toggle`, `toggle-all`, `submit`, `quit`  | `toggle`    |
+| `file`             | `none`, `focus`, `open`, `back`, `submit`, `quit`          | `back`      |
+| `table`            | `none`, `focus`, `submit`, `quit`                          | `none`      |
+| `tree`             | `none`, `focus`, `toggle`, `toggle-all`, `submit`, `quit`  | `toggle`    |
+
+With `--limit` or `--no-limit`, clicking the marker of an item toggles it too.
+
 ## Input
 
 Prompt for input with a simple command.

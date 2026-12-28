@@ -40,7 +40,8 @@ func TestResolve(t *testing.T) {
 			var got []string
 			for _, c := range tt.clicks {
 				now = now.Add(c.after)
-				got = append(got, clicks.Resolve(options, c.button, c.target, now))
+				action, _ := clicks.Resolve(options, c.button, c.target, now)
+				got = append(got, action)
 			}
 			if !reflect.DeepEqual(got, tt.actions) {
 				t.Errorf("expected %q, got %q", tt.actions, got)

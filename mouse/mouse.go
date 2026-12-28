@@ -82,21 +82,21 @@ type Clicks struct {
 }
 
 // Resolve returns the action bound to a click of button on target at the given
-// time. The first click of a double click resolves to the single action. If
+// time, and whether it is that of a double click. The first click of a double click resolves to the single action. If
 // no double action is bound, every click resolves to the single one.
-func (c *Clicks) Resolve(o Options, button tea.MouseButton, target int, now time.Time) string {
+func (c *Clicks) Resolve(o Options, button tea.MouseButton, target int, now time.Time) (action string, isDouble bool) {
 	single, double := o.actions(button)
-	isDouble := double != None &&
+	isDouble = double != None &&
 		!c.at.IsZero() &&
 		c.button == button &&
 		c.target == target &&
 		now.Sub(c.at) <= doubleClickInterval
 	if isDouble {
 		c.Reset()
-		return double
+		return double, true
 	}
 	*c = Clicks{button: button, target: target, at: now}
-	return single
+	return single, false
 }
 
 // Reset forgets the last click, so the next one is a single click.

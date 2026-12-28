@@ -458,7 +458,7 @@ func (m *model) click(at tea.Mouse, now time.Time) tea.Cmd {
 		m.clicks.Reset()
 		action = mouse.Toggle
 	} else {
-		action = m.clicks.Resolve(m.mouseBindings, at.Button, i, now)
+		action, _ = m.clicks.Resolve(m.mouseBindings, at.Button, i, now)
 	}
 	if action == mouse.None {
 		return nil

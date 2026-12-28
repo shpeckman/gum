@@ -81,6 +81,7 @@ type model struct {
 	mouse         bool
 	mouseBindings mouse.Options
 	clicks        mouse.Clicks
+	clicked       int // row of the last click
 	styles        table.Styles
 	maxHeight     int // rows to show when the screen has room for them
 }
@@ -142,12 +143,18 @@ var actionKeys = map[string]tea.KeyPressMsg{
 
 // click performs the action bound to a click on the row under the pointer.
 func (m model) click(at tea.Mouse, now time.Time) (tea.Model, tea.Cmd) {
-	i, ok := m.rowAt(at.Y - m.padding[0])
+	y := at.Y - m.padding[0]
+	i, ok := m.rowAt(y)
 	if !ok {
 		m.clicks.Reset()
 		return m, nil
 	}
-	action := m.clicks.Resolve(m.mouseBindings, at.Button, i, now)
+	action, isDouble := m.clicks.Resolve(m.mouseBindings, at.Button, y, now)
+	if isDouble {
+		// The table may have scrolled a little since the first click.
+		i = m.clicked
+	}
+	m.clicked = i
 	if action == mouse.None {
 		return m, nil
 	}
