@@ -17,6 +17,7 @@ import (
 	"charm.land/gum/v2/spin"
 	"charm.land/gum/v2/style"
 	"charm.land/gum/v2/table"
+	"charm.land/gum/v2/tree"
 	"charm.land/gum/v2/version"
 	"charm.land/gum/v2/write"
 )
@@ -196,6 +197,23 @@ type Gum struct {
 	//  Cherry      $0.75
 	//
 	Table table.Options `cmd:"" help:"Render a table of data"`
+
+	// Tree provides an interface to pick an item from a tree whose items can be
+	// expanded and collapsed. The lines of the tree can be provided as
+	// (new-line separated) stdin or a list of arguments.
+	//
+	// Lines are nested by their indentation, or by a delimiter if one is given.
+	// The full path of the selected item is printed.
+	//
+	// Let's pick from a tree of gum flavors:
+	//
+	// $ gum tree "Fruit" "  Strawberry" "  Banana" "Mint" "  Spearmint"
+	//
+	// Let's pick from the files of a repository:
+	//
+	// $ git ls-files | gum tree --delimiter /
+	//
+	Tree tree.Options `cmd:"" help:"Pick an item from a collapsible tree"`
 
 	// Write provides a shell script interface for the text area bubble.
 	// https://github.com/charmbracelet/bubbles/tree/master/textarea

@@ -155,6 +155,7 @@ go install charm.land/gum/v2@latest
 - [`spin`](#spin): Display spinner while running a command
 - [`style`](#style): Apply coloring, borders, spacing to text
 - [`table`](#table): Render a table of data
+- [`tree`](#tree): Pick an item from a collapsible tree
 - [`write`](#write): Prompt for long-form text
 - [`log`](#log): Log messages to output
 
@@ -306,6 +307,27 @@ gum table < flavors.csv | cut -d ',' -f 1
 ```
 
 <!-- <img src="https://stuff.charm.sh/gum/table.gif" width="600" alt="Shell running gum table" /> -->
+
+## Tree
+
+Pick an item from a tree. Use `←` and `→` to collapse and expand items, `space`
+to toggle one, `a` to toggle all, and `enter` to select. The full path of the
+selected item is printed.
+
+Lines are nested by their indentation:
+
+```bash
+gum tree "Fruit" "  Strawberry" "  Banana" "Mint" "  Spearmint"
+# Fruit/Strawberry
+```
+
+Or by a delimiter, with the `--delimiter` flag:
+
+```bash
+$EDITOR "$(git ls-files | gum tree --delimiter /)"
+```
+
+Use `--expanded` to start with every item expanded.
 
 ## Style
 

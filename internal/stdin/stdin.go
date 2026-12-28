@@ -14,6 +14,7 @@ import (
 type options struct {
 	ansiStrip  bool
 	singleLine bool
+	keepIndent bool
 }
 
 // Option is a read option.
@@ -30,6 +31,14 @@ func StripANSI(b bool) Option {
 func SingleLine(b bool) Option {
 	return func(o *options) {
 		o.singleLine = b
+	}
+}
+
+// KeepIndent trims only the newlines around the input, instead of all
+// whitespace, so the indentation of the first line is kept.
+func KeepIndent(b bool) Option {
+	return func(o *options) {
+		o.keepIndent = b
 	}
 }
 
@@ -69,7 +78,12 @@ func Read(opts ...Option) (string, error) {
 		}
 	}
 
-	s := strings.TrimSpace(b.String())
+	s := b.String()
+	if options.keepIndent {
+		s = strings.Trim(s, "\r\n")
+	} else {
+		s = strings.TrimSpace(s)
+	}
 	if options.ansiStrip {
 		return ansi.Strip(s), nil
 	}
