@@ -3,6 +3,7 @@ package tree
 import (
 	"time"
 
+	"charm.land/gum/v2/mouse"
 	"charm.land/gum/v2/style"
 )
 
@@ -24,6 +25,9 @@ type Options struct {
 	StripANSI       bool          `help:"Strip ANSI sequences when reading from STDIN" default:"true" negatable:"" env:"GUM_TREE_STRIP_ANSI"`
 	Padding         string        `help:"Padding" default:"${defaultPadding}" group:"Style Flags" env:"GUM_TREE_PADDING"`
 	QuietEmpty      bool          `help:"Do not print diagnostics if no item is selected" default:"false" negatable:"" env:"GUM_TREE_QUIET_EMPTY"`
+	Mouse           bool          `help:"Enable the mouse, using the full screen" default:"false" negatable:"" group:"Mouse Flags" env:"GUM_TREE_MOUSE"`
+
+	MouseBindings mouse.Options `embed:"" prefix:"mouse." set:"mouseActions=none,focus,toggle,toggle-all,submit,quit" set:"defaultMouseLeft=focus" set:"defaultMouseLeftDouble=submit" set:"defaultMouseRight=toggle" envprefix:"GUM_TREE_MOUSE_"` //nolint:staticcheck
 
 	CursorStyle style.Styles `embed:"" prefix:"cursor." set:"defaultForeground=212" envprefix:"GUM_TREE_CURSOR_"`
 	HeaderStyle style.Styles `embed:"" prefix:"header." set:"defaultForeground=99" envprefix:"GUM_TREE_HEADER_"`

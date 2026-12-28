@@ -340,6 +340,24 @@ $EDITOR "$(git ls-files | gum tree --delimiter / --header "Open:" --height 14)"
 
 <img src="./.github/images/tree-files.png" width="600" alt="Gum tree showing the files of a repository with two directories expanded" />
 
+Use `--mouse` to enable the mouse. The tree then uses the full screen, and
+selecting text usually needs `shift` to be held. The wheel scrolls, and clicking
+the prefix of an item toggles it. Other clicks can be bound to `focus`,
+`toggle`, `toggle-all`, `submit`, `quit` or `none`:
+
+| Click  | Flag             | Default  | Double click flag       | Default  |
+| ------ | ---------------- | -------- | ----------------------- | -------- |
+| Left   | `--mouse.left`   | `focus`  | `--mouse.left-double`   | `submit` |
+| Middle | `--mouse.middle` | `none`   | `--mouse.middle-double` | `none`   |
+| Right  | `--mouse.right`  | `toggle` | `--mouse.right-double`  | `none`   |
+
+```bash
+git ls-files | gum tree --delimiter / --mouse --mouse.middle toggle-all
+
+# Always enable the mouse
+export GUM_TREE_MOUSE=true
+```
+
 Customize the prefixes and colors:
 
 ```bash

@@ -9,6 +9,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/gum/v2/internal/exit"
+	"charm.land/gum/v2/mouse"
 	"charm.land/lipgloss/v2"
 	"github.com/alecthomas/kong"
 )
@@ -70,6 +71,13 @@ func main() {
 			"defaultFaint":            defaultBool,
 			"defaultItalic":           defaultBool,
 			"defaultStrikethrough":    defaultBool,
+
+			"defaultMouseLeft":         mouse.None,
+			"defaultMouseLeftDouble":   mouse.None,
+			"defaultMouseMiddle":       mouse.None,
+			"defaultMouseMiddleDouble": mouse.None,
+			"defaultMouseRight":        mouse.None,
+			"defaultMouseRightDouble":  mouse.None,
 		},
 	)
 	if err := ctx.Run(); err != nil {

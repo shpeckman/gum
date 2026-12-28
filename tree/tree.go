@@ -16,10 +16,12 @@ package tree
 import (
 	"slices"
 	"strings"
+	"time"
 
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/gum/v2/mouse"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/exp/ordered"
@@ -28,6 +30,16 @@ import (
 // fallbackHeight is the number of rows to show when fitting the terminal
 // before its size is known.
 const fallbackHeight = 10
+
+// Actions that keys and clicks are bound to. Clicks name them in flags, see
+// Options.MouseBindings.
+const (
+	actionFocus     = "focus" // clicking an item always focuses it
+	actionToggle    = "toggle"
+	actionToggleAll = "toggle-all"
+	actionSubmit    = "submit"
+	actionQuit      = "quit"
+)
 
 func defaultKeymap() keymap {
 	return keymap{
@@ -135,6 +147,10 @@ type model struct {
 	help            help.Model
 	keymap          keymap
 
+	mouse         bool
+	mouseBindings mouse.Options
+	clicks        mouse.Clicks
+
 	// styles
 	cursorStyle lipgloss.Style
 	headerStyle lipgloss.Style
@@ -150,6 +166,17 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width, m.height = msg.Width, msg.Height
 		m.help.SetWidth(m.contentWidth())
 		m.moveTo(m.index)
+
+	case tea.MouseWheelMsg:
+		switch msg.Button {
+		case tea.MouseWheelUp:
+			m.scroll(-mouse.WheelRows)
+		case tea.MouseWheelDown:
+			m.scroll(mouse.WheelRows)
+		}
+
+	case tea.MouseClickMsg:
+		return m, m.click(tea.Mouse(msg), time.Now())
 
 	case tea.KeyPressMsg:
 		km := m.keymap
@@ -171,24 +198,75 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case key.Matches(msg, km.Collapse):
 			m.collapse()
 		case key.Matches(msg, km.Toggle):
-			m.setExpanded(m.current(), !m.nodes[m.current()].expanded)
+			return m, m.act(actionToggle)
 		case key.Matches(msg, km.ToggleAll):
-			current := m.current()
-			m.setAllExpanded(m.anyCollapsed())
-			m.refresh(current)
+			return m, m.act(actionToggleAll)
 		case key.Matches(msg, km.Quit):
-			m.quitting = true
-			return m, tea.Quit
+			return m, m.act(actionQuit)
 		case key.Matches(msg, km.Abort):
 			m.quitting = true
 			return m, tea.Interrupt
 		case key.Matches(msg, km.Submit):
-			m.quitting = true
-			m.submitted = true
-			return m, tea.Quit
+			return m, m.act(actionSubmit)
 		}
 	}
 	return m, nil
+}
+
+// act performs an action on the current node.
+func (m *model) act(action string) tea.Cmd {
+	switch action {
+	case actionToggle:
+		m.setExpanded(m.current(), !m.nodes[m.current()].expanded)
+	case actionToggleAll:
+		current := m.current()
+		m.setAllExpanded(m.anyCollapsed())
+		m.refresh(current)
+	case actionSubmit:
+		m.submitted = true
+		m.quitting = true
+		return tea.Quit
+	case actionQuit:
+		m.quitting = true
+		return tea.Quit
+	}
+	return nil
+}
+
+// click performs the action bound to a click on the node under the pointer.
+func (m *model) click(at tea.Mouse, now time.Time) tea.Cmd {
+	row := m.offset + at.Y - m.padding[0] - m.headerHeight()
+	if row < m.offset || row >= m.lastRow() {
+		m.clicks.Reset()
+		return nil
+	}
+
+	i := m.visible[row]
+	if at.Button == tea.MouseLeft && m.hasChildren(i) {
+		x := at.X - m.padding[3] - m.prefixColumn(i)
+		if x >= 0 && x < lipgloss.Width(m.prefix(i)) {
+			// Quick clicks on the prefix keep toggling instead of being taken
+			// for a double click.
+			m.clicks.Reset()
+			m.moveTo(row)
+			return m.act(actionToggle)
+		}
+	}
+
+	action := m.clicks.Resolve(m.mouseBindings, at.Button, i, now)
+	if action == mouse.None {
+		return nil
+	}
+	m.moveTo(row)
+	return m.act(action)
+}
+
+// scroll moves the window over the tree, taking the cursor along when it would
+// leave the window.
+func (m *model) scroll(delta int) {
+	rows := m.rows()
+	m.offset = ordered.Clamp(m.offset+delta, 0, max(len(m.visible)-rows, 0))
+	m.index = ordered.Clamp(m.index, m.offset, m.lastRow()-1)
 }
 
 // current returns the index of the node under the cursor.
@@ -279,9 +357,7 @@ func (m model) rows() int {
 	rows := m.maxHeight
 	if m.height > 0 {
 		available := m.height - m.padding[0] - m.padding[2]
-		if m.header != "" {
-			available -= lipgloss.Height(m.headerStyle.Render(m.header))
-		}
+		available -= m.headerHeight()
 		if m.showHelp {
 			available -= 1 + lipgloss.Height(m.help.View(m.keymap))
 		}
@@ -292,6 +368,16 @@ func (m model) rows() int {
 		rows = fallbackHeight
 	}
 	return max(rows, 1)
+}
+
+// lastRow returns the position in visible after the last row on screen.
+func (m model) lastRow() int { return min(m.offset+m.rows(), len(m.visible)) }
+
+func (m model) headerHeight() int {
+	if m.header == "" {
+		return 0
+	}
+	return lipgloss.Height(m.headerStyle.Render(m.header))
 }
 
 // contentWidth returns the width inside the padding, 0 if unknown.
@@ -311,32 +397,47 @@ func (m model) View() tea.View {
 	if m.header != "" {
 		parts = append(parts, m.headerStyle.Render(m.header))
 	}
-	end := min(m.offset+m.rows(), len(m.visible))
-	for row := m.offset; row < end; row++ {
+	for row := m.offset; row < m.lastRow(); row++ {
 		parts = append(parts, m.rowView(row))
 	}
 	if m.showHelp {
 		parts = append(parts, "", m.help.View(m.keymap))
 	}
 
-	return tea.NewView(lipgloss.NewStyle().
+	v := tea.NewView(lipgloss.NewStyle().
 		Padding(m.padding...).
 		Render(lipgloss.JoinVertical(lipgloss.Left, parts...)))
+	if m.mouse {
+		// Clicks are positioned on the screen, so the view has to start at its
+		// top left corner.
+		v.AltScreen = true
+		v.MouseMode = tea.MouseModeCellMotion
+	}
+	return v
+}
+
+// prefix returns the marker shown before the label of a node.
+func (m model) prefix(i int) string {
+	switch {
+	case !m.hasChildren(i):
+		return m.leafPrefix
+	case m.nodes[i].expanded:
+		return m.expandedPrefix
+	default:
+		return m.collapsedPrefix
+	}
+}
+
+// prefixColumn returns the column the prefix of a node starts at, inside the
+// padding.
+func (m model) prefixColumn(i int) int {
+	return lipgloss.Width(m.cursor) + m.nodes[i].depth*m.indent
 }
 
 func (m model) rowView(row int) string {
 	i := m.visible[row]
-	n := m.nodes[i]
-
-	prefix := m.leafPrefix
-	if m.hasChildren(i) {
-		prefix = m.collapsedPrefix
-		if n.expanded {
-			prefix = m.expandedPrefix
-		}
-	}
-
-	cursor := strings.Repeat(" ", lipgloss.Width(m.cursor))
+	cursorWidth := lipgloss.Width(m.cursor)
+	cursor := strings.Repeat(" ", cursorWidth)
 	prefixStyle, itemStyle := m.prefixStyle, m.itemStyle
 	if row == m.index {
 		cursor = m.cursorStyle.Render(m.cursor)
@@ -344,9 +445,9 @@ func (m model) rowView(row int) string {
 	}
 
 	line := cursor +
-		strings.Repeat(" ", n.depth*m.indent) +
-		prefixStyle.Render(prefix) +
-		itemStyle.Render(n.label)
+		strings.Repeat(" ", m.prefixColumn(i)-cursorWidth) +
+		prefixStyle.Render(m.prefix(i)) +
+		itemStyle.Render(m.nodes[i].label)
 	if width := m.contentWidth(); width > 0 {
 		line = ansi.Truncate(line, width, "…")
 	}
