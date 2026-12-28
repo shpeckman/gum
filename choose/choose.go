@@ -367,7 +367,7 @@ func (m model) itemView(i int) string {
 
 func (m model) View() tea.View {
 	if m.quitting {
-		return tea.NewView("")
+		return mouse.Closed(m.mouse)
 	}
 
 	var s strings.Builder

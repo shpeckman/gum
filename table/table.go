@@ -214,7 +214,7 @@ func (m *model) fit(screen int) {
 
 func (m model) View() tea.View {
 	if m.quitting {
-		return tea.NewView("")
+		return mouse.Closed(m.mouse)
 	}
 	s := m.table.View()
 	if m.showHelp {

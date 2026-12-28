@@ -57,7 +57,7 @@ func (m model) Init() tea.Cmd { return textinput.Blink }
 
 func (m model) View() tea.View {
 	if m.quitting {
-		return tea.NewView("")
+		return mouse.Closed(m.mouse)
 	}
 	var parts []string
 	if m.header != "" {

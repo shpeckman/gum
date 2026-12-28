@@ -224,7 +224,7 @@ func (m *model) answerAt(y int) (index int, ok bool) {
 
 func (m model) View() tea.View {
 	if m.quitting {
-		return tea.NewView("")
+		return mouse.Closed(true)
 	}
 	var parts []string
 	for _, part := range []string{m.headerView(), m.view.View(), m.footer(), m.helpView()} {
