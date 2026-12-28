@@ -11,11 +11,39 @@ const (
 	// None is the action of a click that is not bound to anything.
 	None = "none"
 
+	// Actions that several commands share. Clicking an item focuses it whatever
+	// the action is.
+	Focus     = "focus"
+	Toggle    = "toggle"
+	ToggleAll = "toggle-all"
+	Submit    = "submit"
+	Quit      = "quit"
+
 	// WheelRows is the number of rows to scroll by for each step of the wheel.
 	WheelRows = 3
 
 	doubleClickInterval = 400 * time.Millisecond
 )
+
+// Enable turns on the mouse for a view. Clicks are positioned on the screen, so
+// this also makes the view start at its top left corner, using the full screen.
+func Enable(v *tea.View) {
+	v.AltScreen = true
+	v.MouseMode = tea.MouseModeCellMotion
+}
+
+// WheelDelta returns the number of rows to scroll down by for a step of the
+// wheel, negative to scroll up.
+func WheelDelta(msg tea.MouseWheelMsg) int {
+	switch msg.Button {
+	case tea.MouseWheelUp:
+		return -WheelRows
+	case tea.MouseWheelDown:
+		return WheelRows
+	default:
+		return 0
+	}
+}
 
 // Options is a flag set binding clicks to the actions of a command.
 //
@@ -54,21 +82,21 @@ type Clicks struct {
 }
 
 // Resolve returns the action bound to a click of button on target at the given
-// time. The first click of a double click resolves to the single action. If
+// time, and whether it is that of a double click. The first click of a double click resolves to the single action. If
 // no double action is bound, every click resolves to the single one.
-func (c *Clicks) Resolve(o Options, button tea.MouseButton, target int, now time.Time) string {
+func (c *Clicks) Resolve(o Options, button tea.MouseButton, target int, now time.Time) (action string, isDouble bool) {
 	single, double := o.actions(button)
-	isDouble := double != None &&
+	isDouble = double != None &&
 		!c.at.IsZero() &&
 		c.button == button &&
 		c.target == target &&
 		now.Sub(c.at) <= doubleClickInterval
 	if isDouble {
 		c.Reset()
-		return double
+		return double, true
 	}
 	*c = Clicks{button: button, target: target, at: now}
-	return single
+	return single, false
 }
 
 // Reset forgets the last click, so the next one is a single click.

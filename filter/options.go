@@ -3,6 +3,7 @@ package filter
 import (
 	"time"
 
+	"charm.land/gum/v2/mouse"
 	"charm.land/gum/v2/style"
 )
 
@@ -43,6 +44,9 @@ type Options struct {
 	StripANSI             bool          `help:"Strip ANSI sequences when reading from STDIN" default:"true" negatable:"" env:"GUM_FILTER_STRIP_ANSI"`
 	Padding               string        `help:"Padding" default:"${defaultPadding}" group:"Style Flags" env:"GUM_FILTER_PADDING"`
 	QuietEmpty            bool          `help:"Do not print diagnostics if no options are selected" default:"false" negatable:"" env:"GUM_FILTER_QUIET_EMPTY"`
+	Mouse                 bool          `help:"Enable the mouse, using the full screen" default:"false" negatable:"" group:"Mouse Flags" env:"GUM_FILTER_MOUSE,GUM_MOUSE"`
+
+	MouseBindings mouse.Options `embed:"" prefix:"mouse." set:"mouseActions=none,focus,toggle,toggle-all,submit,quit" set:"defaultMouseLeft=focus" set:"defaultMouseLeftDouble=submit" set:"defaultMouseRight=toggle" envprefix:"GUM_FILTER_MOUSE_"` //nolint:staticcheck
 
 	// Deprecated: use [FuzzySort]. This will be removed at some point.
 	Sort bool `help:"Sort fuzzy results by their scores" default:"true" env:"GUM_FILTER_FUZZY_SORT" negatable:"" hidden:""`

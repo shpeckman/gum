@@ -49,13 +49,15 @@ func (o Options) Run() error {
 	fp.Styles.FileSize = o.FileSizeStyle.ToLipgloss()
 	top, right, bottom, left := style.ParsePadding(o.Padding)
 	m := model{
-		filepicker:  fp,
-		padding:     []int{top, right, bottom, left},
-		showHelp:    o.ShowHelp,
-		help:        help.New(),
-		keymap:      defaultKeymap(),
-		headerStyle: o.HeaderStyle.ToLipgloss(),
-		header:      o.Header,
+		filepicker:    fp,
+		padding:       []int{top, right, bottom, left},
+		showHelp:      o.ShowHelp,
+		help:          help.New(),
+		keymap:        defaultKeymap(),
+		headerStyle:   o.HeaderStyle.ToLipgloss(),
+		header:        o.Header,
+		mouse:         o.Mouse,
+		mouseBindings: o.MouseBindings,
 	}
 
 	ctx, cancel := timeout.Context(o.Timeout)

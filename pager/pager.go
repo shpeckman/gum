@@ -12,6 +12,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/gum/v2/mouse"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 )
@@ -101,6 +102,7 @@ type model struct {
 	matchHighlightStyle lipgloss.Style
 	maxWidth            int
 	keymap              keymap
+	mouse               bool
 }
 
 func (m model) Init() tea.Cmd { return nil }
@@ -111,6 +113,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.processText(msg)
 	case tea.KeyPressMsg:
 		return m.keyHandler(msg)
+	case tea.MouseWheelMsg:
+		var cmd tea.Cmd
+		m.viewport, cmd = m.viewport.Update(msg)
+		return m, cmd
 	}
 
 	m.keymap.PrevMatch.SetEnabled(m.search.query != nil)
@@ -224,6 +230,9 @@ func (m model) View() tea.View {
 	v := tea.NewView("")
 	v.AltScreen = true
 	v.ReportFocus = true
+	if m.mouse {
+		mouse.Enable(&v)
+	}
 	if m.search.active {
 		v.SetContent(m.viewport.View() + "\n " + m.search.input.View())
 		return v

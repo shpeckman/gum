@@ -44,6 +44,7 @@ func (o Options) Run() error {
 		unselectedStyle:  o.UnselectedStyle.ToLipgloss(),
 		promptStyle:      o.PromptStyle.ToLipgloss(),
 		padding:          []int{top, right, bottom, left},
+		mouse:            o.Mouse,
 	}
 	tm, err := tea.NewProgram(
 		m,

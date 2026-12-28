@@ -241,9 +241,9 @@ func newMouseModel(height int, expanded bool) model {
 	m.header = "Pick:"
 	m.padding = []int{1, 0, 0, 3}
 	m.mouseBindings = mouse.Options{
-		Left: actionFocus, LeftDouble: actionSubmit,
-		Middle: mouse.None, MiddleDouble: actionToggleAll,
-		Right: actionToggle, RightDouble: mouse.None,
+		Left: mouse.Focus, LeftDouble: mouse.Submit,
+		Middle: mouse.None, MiddleDouble: mouse.ToggleAll,
+		Right: mouse.Toggle, RightDouble: mouse.None,
 	}
 	return m
 }

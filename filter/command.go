@@ -125,6 +125,8 @@ func (o Options) Run() error {
 		showHelp:              o.ShowHelp,
 		keymap:                km,
 		help:                  help.New(),
+		mouse:                 o.Mouse,
+		mouseBindings:         o.MouseBindings,
 	}
 
 	isSelectAll := len(o.Selected) == 1 && o.Selected[0] == "*"

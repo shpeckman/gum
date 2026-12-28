@@ -12,12 +12,14 @@ package filter
 
 import (
 	"strings"
+	"time"
 
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/textinput"
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/gum/v2/mouse"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/exp/ordered"
 	"github.com/rivo/uniseg"
@@ -155,6 +157,9 @@ type model struct {
 	help                  help.Model
 	strict                bool
 	submitted             bool
+	mouse                 bool
+	mouseBindings         mouse.Options
+	clicks                mouse.Clicks
 }
 
 func (m model) Init() tea.Cmd { return textinput.Blink }
@@ -245,6 +250,9 @@ func (m model) View() tea.View {
 	if m.height == 0 {
 		v.AltScreen = true
 	}
+	if m.mouse {
+		mouse.Enable(&v)
+	}
 	return v
 }
 
@@ -303,6 +311,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.reverse {
 			m.viewport.SetYOffset(ordered.Clamp(len(m.matches)-m.viewport.Height(), 0, len(m.matches)))
 		}
+	case tea.MouseWheelMsg:
+		m.scroll(mouse.WheelDelta(msg))
+	case tea.MouseClickMsg:
+		cmd = m.click(tea.Mouse(msg), time.Now())
 	case tea.KeyPressMsg:
 		km := m.keymap
 		switch {
@@ -351,11 +363,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.limit <= 1 {
 				break
 			}
-			if m.numSelected < len(m.matches) && m.numSelected < m.limit {
-				m = m.selectAll()
-			} else {
-				m = m.deselectAll()
-			}
+			m = m.toggleAll()
 		default:
 			// yOffsetFromBottom is the number of lines from the bottom of the
 			// list to the top of the viewport. This is used to keep the viewport
@@ -409,6 +417,117 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// that the selected index is within the bounds of the number of matches.
 	m.cursor = ordered.Clamp(m.cursor, 0, len(m.matches)-1)
 	return m, tea.Batch(cmd, icmd)
+}
+
+// click performs the action bound to a click on the match under the pointer, or
+// focuses the search field.
+func (m *model) click(at tea.Mouse, now time.Time) tea.Cmd {
+	list := m.padding[0]
+	search := list + m.viewport.Height()
+	headerHeight := 0
+	if m.header != "" {
+		headerHeight = lipgloss.Height(m.headerStyle.Render(m.header))
+	}
+	if m.reverse {
+		search += headerHeight
+	} else {
+		search = list + headerHeight
+		list = search + 1
+	}
+
+	if at.Y == search {
+		m.clicks.Reset()
+		if at.Button == tea.MouseLeft {
+			return m.textinput.Focus()
+		}
+		return nil
+	}
+
+	row := at.Y - list
+	i, ok := m.matchAt(row)
+	if !ok {
+		m.clicks.Reset()
+		return nil
+	}
+
+	var action string
+	x := at.X - m.padding[3] - lipgloss.Width(m.indicator)
+	if at.Button == tea.MouseLeft && m.limit > 1 && x >= 0 && x < lipgloss.Width(m.prefix(i)) {
+		// Quick clicks on the prefix keep toggling instead of being taken for a
+		// double click.
+		m.clicks.Reset()
+		action = mouse.Toggle
+	} else {
+		action, _ = m.clicks.Resolve(m.mouseBindings, at.Button, i, now)
+	}
+	if action == mouse.None {
+		return nil
+	}
+
+	m.cursor = i
+	switch action {
+	case mouse.Toggle:
+		if m.limit > 1 {
+			m.ToggleSelection()
+		}
+	case mouse.ToggleAll:
+		if m.limit > 1 {
+			*m = m.toggleAll()
+		}
+	case mouse.Submit:
+		m.quitting = true
+		m.submitted = true
+		return tea.Quit
+	case mouse.Quit:
+		m.quitting = true
+		return tea.Quit
+	}
+	return nil
+}
+
+// matchAt returns the index of the match on the given row of the list, and
+// whether there is one.
+func (m model) matchAt(row int) (int, bool) {
+	if row < 0 || row >= m.viewport.Height() {
+		return 0, false
+	}
+	i := m.viewport.YOffset() + row
+	if m.reverse {
+		// The first match is at the bottom, below blank rows if there are few.
+		blank := max(m.viewport.Height()-len(m.matches), 0)
+		i = len(m.matches) - 1 - (i - blank)
+	}
+	return i, i >= 0 && i < len(m.matches)
+}
+
+// scroll moves the list, taking the cursor along when it would leave the
+// screen.
+func (m *model) scroll(delta int) {
+	if len(m.matches) == 0 {
+		return
+	}
+	last := len(m.matches) - 1
+	height := m.viewport.Height()
+	offset := ordered.Clamp(m.viewport.YOffset()+delta, 0, max(len(m.matches)-height, 0))
+	m.viewport.SetYOffset(offset)
+
+	line := m.cursor
+	if m.reverse {
+		line = last - line
+	}
+	line = ordered.Clamp(line, offset, min(offset+height-1, last))
+	if m.reverse {
+		line = last - line
+	}
+	m.cursor = line
+}
+
+// prefix returns the marker shown before the text of a match.
+func (m model) prefix(i int) string {
+	if _, ok := m.selected[m.matches[i].Str]; ok {
+		return m.selectedPrefix
+	}
+	return m.unselectedPrefix
 }
 
 func (m *model) CursorUp() {
@@ -465,6 +584,14 @@ func (m *model) ToggleSelection() {
 		m.selected[m.matches[m.cursor].Str] = struct{}{}
 		m.numSelected++
 	}
+}
+
+// toggleAll selects as many matches as allowed, or none if they already are.
+func (m model) toggleAll() model {
+	if m.numSelected < len(m.matches) && m.numSelected < m.limit {
+		return m.selectAll()
+	}
+	return m.deselectAll()
 }
 
 func (m model) selectAll() model {
