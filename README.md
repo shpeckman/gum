@@ -431,6 +431,8 @@ gum chat -- claude -p
 gum chat -- ollama run phi4-mini
 ```
 
+<img src="./.github/images/chat-llm.png" width="600" alt="Gum chat with a question about git and the formatted reply of a language model" />
+
 The first message is passed as is, later ones along with the conversation so
 far, so leave out options that make the command remember it too. Replies are
 formatted as Markdown once they are complete. Quitting prints the conversation,
@@ -448,6 +450,8 @@ Give several commands a name with `--role`, and add commands of your own with
 gum chat --role "fast=ollama run phi4-mini" --role "smart=claude -p" \
     --slash 'save=cat > "${1:-chat.txt}" && echo Saved'
 ```
+
+<img src="./.github/images/chat-roles.png" width="600" alt="Gum chat with a reply of the role smart, and an at sign listing the roles fast and smart" />
 
 What a message starts with decides where it goes:
 
@@ -506,6 +510,8 @@ the wizard is finished. They include passwords as plain text.
 
 See [`examples/chat`](./examples/chat/) for a wizard, and chats with a language
 model and with several roles.
+
+<img src="./.github/images/chat-wizard.png" width="600" alt="Gum chat running the example wizard that asked for a name and a language, with a list of extras to select" />
 
 ## Style
 
