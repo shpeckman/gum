@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/alecthomas/kong"
 
+	"charm.land/gum/v2/chat"
 	"charm.land/gum/v2/choose"
 	"charm.land/gum/v2/completion"
 	"charm.land/gum/v2/confirm"
@@ -32,6 +33,21 @@ type Gum struct {
 
 	// Man is a hidden command that generates Gum man pages.
 	Man man.Man `cmd:"" hidden:"" help:"Generate man pages"`
+
+	// Chat provides an interface for conversations with a command, which runs
+	// once for every reply. Earlier messages can be returned to and edited.
+	//
+	// The command can be anything that reads a prompt from stdin, such as the
+	// command-line tool of a language model:
+	//
+	// $ gum chat -- ollama run phi4-mini
+	//
+	// It can also be the script of a wizard, which reads the answers so far and
+	// prints the next step, both as JSON:
+	//
+	// $ gum chat --json -- ./wizard.sh
+	//
+	Chat chat.Options `cmd:"" help:"Chat with a command or answer the steps of a wizard"`
 
 	// Choose provides an interface to choose one option from a given list of
 	// options. The options can be provided as (new-line separated) stdin or a

@@ -144,6 +144,7 @@ go install charm.land/gum/v2@latest
 
 ## Commands
 
+- [`chat`](#chat): Chat with a command, or let it ask questions step by step
 - [`choose`](#choose): Choose an option from a list of choices
 - [`confirm`](#confirm): Ask a user to confirm an action
 - [`file`](#file): Pick a file from a folder
@@ -193,8 +194,8 @@ gum input
 
 ## Mouse
 
-Use `--mouse` to enable the mouse in `choose`, `confirm`, `file`, `filter`,
-`input`, `pager`, `table`, `tree` and `write`. They then use the full screen, and
+Use `--mouse` to enable the mouse in `chat`, `choose`, `confirm`, `file`,
+`filter`, `input`, `pager`, `table`, `tree` and `write`. They then use the full screen, and
 selecting text, or pasting it with a middle click, usually needs `shift` to be
 held.
 
@@ -221,6 +222,9 @@ and a right click does what the last column says:
 | `tree`             | `none`, `focus`, `toggle`, `toggle-all`, `submit`, `quit`  | `toggle`    |
 
 With `--limit` or `--no-limit`, clicking the marker of an item toggles it too.
+
+In `chat`, the wheel scrolls the conversation, clicks answer the current step, and
+double clicking an earlier answer goes back to it.
 
 ## Input
 
@@ -414,6 +418,66 @@ go list -deps . | gum tree --delimiter / --header "Go packages:" --height 12 \
 
 Run [`./examples/tree.sh`](./examples/tree.sh) to try the examples in
 [`examples/tree`](./examples/tree/).
+
+## Chat
+
+Hold a conversation with a command. It runs once for every message, reads the
+conversation from stdin, and what it prints is the reply. Any command that reads
+a prompt from stdin works:
+
+```bash
+gum chat -- claude -p
+gum chat -- ollama run phi4-mini
+```
+
+The first message is passed as is, later ones along with the conversation so
+far, so leave out options that make the command remember it too. Replies are
+formatted as Markdown once they are complete. Quitting prints the conversation,
+as JSON with `--output json`.
+
+Press `ctrl+z` to go back to your last message and change it, and again to go
+back further. `esc` stops a reply, or quits.
+
+### Wizards
+
+With `--json`, the command asks the questions. It reads the answers so far, such
+as `{"answers":{"name":"gum"}}`, and prints the next step:
+
+```bash
+#!/bin/bash
+# wizard.sh
+INPUT=$(cat)
+missing() { jq -e --arg id "$1" '.answers | has($id) | not' <<< "$INPUT" > /dev/null; }
+
+if missing name; then
+    echo '{"id": "name", "message": "Project name?"}'
+elif missing language; then
+    echo '{"id": "language", "type": "choose", "message": "Language?", "options": ["Go", "Rust"]}'
+elif missing git; then
+    echo '{"id": "git", "type": "confirm", "message": "Create a git repository?"}'
+else
+    echo '{"done": true, "message": "All set."}'
+fi
+```
+
+```bash
+ANSWERS=$(gum chat --json -- bash wizard.sh) && jq -r .name <<< "$ANSWERS"
+```
+
+| Type       | Answer                                    | Fields                              |
+| ---------- | ----------------------------------------- | ----------------------------------- |
+| `text`     | text, the default type                    | `placeholder`                       |
+| `password` | text, hidden on screen                    | `placeholder`                       |
+| `choose`   | an option, or a list if `limit` is not 1  | `options`, `limit` (0 for no limit) |
+| `confirm`  | `true` or `false`                         | `affirmative`, `negative`           |
+
+Every step needs an `id` and can have a `message` and an initial `value`. Going
+back drops the later answers, so the command can branch on earlier ones. It
+should leave any real work until the answers are printed, which only happens once
+the wizard is finished. They include passwords as plain text.
+
+See [`examples/chat`](./examples/chat/) for a wizard and a chat with a language
+model.
 
 ## Style
 
