@@ -49,3 +49,26 @@ func TestResolve(t *testing.T) {
 		})
 	}
 }
+
+func TestRuneAt(t *testing.T) {
+	for _, tt := range []struct {
+		text        string
+		x, expected int
+	}{
+		{"", 0, 0},
+		{"", 3, 0},
+		{"abc", -1, 0},
+		{"abc", 0, 0},
+		{"abc", 2, 2},
+		{"abc", 3, 3},
+		{"abc", 9, 3},
+		{"你好", 1, 0},
+		{"你好", 2, 1},
+		{"e\u0301x", 0, 0},
+		{"e\u0301x", 1, 2},
+	} {
+		if got := RuneAt(tt.text, tt.x); got != tt.expected {
+			t.Errorf("%q at %d: expected %d, got %d", tt.text, tt.x, tt.expected, got)
+		}
+	}
+}

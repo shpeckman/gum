@@ -57,6 +57,7 @@ func (o Options) Run() error {
 		showHelp:    o.ShowHelp,
 		help:        help.New(),
 		keymap:      defaultKeymap(),
+		mouse:       o.Mouse,
 	}
 
 	ctx, cancel := timeout.Context(o.Timeout)
