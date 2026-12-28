@@ -9,6 +9,7 @@ import (
 	"charm.land/bubbles/v2/help"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/gum/v2/mouse"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -188,6 +189,49 @@ func TestView(t *testing.T) {
 	expect = "      …\n>     …"
 	if got := screen(tm); got != expect {
 		t.Errorf("expected:\n%s\ngot:\n%s", expect, got)
+	}
+}
+
+func TestGuides(t *testing.T) {
+	const in = "a\n  b\n    c\n    d\n  e\n    g\nf"
+	for name, tt := range map[string]struct {
+		indent int
+		leaf   string
+		border lipgloss.Border
+		out    []string
+	}{
+		"rounded": {
+			indent: 2, leaf: "  ", border: lipgloss.RoundedBorder(),
+			out: []string{"> - a", "  ├─- b", "  │ ├── c", "  │ ╰── d", "  ╰─- e", "    ╰── g", "    f"},
+		},
+		"wide": {
+			indent: 4, leaf: "  ", border: lipgloss.NormalBorder(),
+			out: []string{"> - a", "  ├───- b", "  │   ├──── c", "  │   └──── d", "  └───- e", "      └──── g", "    f"},
+		},
+		"leaf prefix": {
+			indent: 2, leaf: "* ", border: lipgloss.RoundedBorder(),
+			out: []string{"> - a", "  ├─- b", "  │ ├─* c", "  │ ╰─* d", "  ╰─- e", "    ╰─* g", "  * f"},
+		},
+		"no leaf prefix": {
+			indent: 2, border: lipgloss.RoundedBorder(),
+			out: []string{"> - a", "  ├─- b", "  │ ├─c", "  │ ╰─d", "  ╰─- e", "    ╰─g", "  f"},
+		},
+		"no indent": {
+			indent: 0, leaf: "  ", border: lipgloss.RoundedBorder(),
+			out: []string{"> - a", "  - b", "    c", "    d", "  - e", "    g", "    f"},
+		},
+		"none": {
+			indent: 2, leaf: "  ",
+			out: []string{"> - a", "    - b", "        c", "        d", "    - e", "        g", "    f"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := newModel(in, 10, true)
+			m.indent, m.leafPrefix, m.guides = tt.indent, tt.leaf, tt.border
+			if got := strings.Split(screen(m), "\n"); !reflect.DeepEqual(got, tt.out) {
+				t.Errorf("expected:\n%s\ngot:\n%s", strings.Join(tt.out, "\n"), strings.Join(got, "\n"))
+			}
+		})
 	}
 }
 

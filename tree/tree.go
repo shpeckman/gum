@@ -142,6 +142,7 @@ type model struct {
 	expandedPrefix  string
 	collapsedPrefix string
 	leafPrefix      string
+	guides          lipgloss.Border // no guides if empty
 	header          string
 	showHelp        bool
 	help            help.Model
@@ -155,6 +156,7 @@ type model struct {
 	cursorStyle lipgloss.Style
 	headerStyle lipgloss.Style
 	prefixStyle lipgloss.Style
+	guideStyle  lipgloss.Style
 	itemStyle   lipgloss.Style
 }
 
@@ -434,19 +436,54 @@ func (m model) prefixColumn(i int) int {
 	return lipgloss.Width(m.cursor) + m.nodes[i].depth*m.indent
 }
 
+// hasGuides returns whether lines are drawn and have room.
+func (m model) hasGuides() bool { return m.guides.Left != "" && m.indent > 0 }
+
+// guide returns the lines connecting a node to its parent and its ancestors to
+// their next siblings. It fills the columns between the cursor and the prefix.
+func (m model) guide(i int) string {
+	depth := m.nodes[i].depth
+	if !m.hasGuides() {
+		return strings.Repeat(" ", depth*m.indent)
+	}
+
+	cells := make([]string, depth)
+	for n := i; m.nodes[n].parent != noParent; n = m.nodes[n].parent {
+		// The last child ends where its parent does.
+		last := m.nodes[n].end == m.nodes[m.nodes[n].parent].end
+		line, fill := m.guides.Left, " "
+		switch {
+		case n == i && last:
+			line, fill = m.guides.BottomLeft, m.guides.Bottom
+		case n == i:
+			line, fill = m.guides.MiddleLeft, m.guides.Bottom
+		case last:
+			line = " "
+		}
+		cells[m.nodes[n].depth-1] = line + strings.Repeat(fill, m.indent-1)
+	}
+	return strings.Join(cells, "")
+}
+
 func (m model) rowView(row int) string {
 	i := m.visible[row]
-	cursorWidth := lipgloss.Width(m.cursor)
-	cursor := strings.Repeat(" ", cursorWidth)
+	cursor := strings.Repeat(" ", lipgloss.Width(m.cursor))
+	guide, prefix := m.guide(i), m.prefix(i)
 	prefixStyle, itemStyle := m.prefixStyle, m.itemStyle
 	if row == m.index {
 		cursor = m.cursorStyle.Render(m.cursor)
 		prefixStyle, itemStyle = m.cursorStyle, m.cursorStyle
 	}
 
+	if m.hasGuides() && m.nodes[i].depth > 0 && !m.hasChildren(i) && prefix != "" && strings.TrimSpace(prefix) == "" {
+		// Extend the guide through a blank prefix, up to the label.
+		guide += strings.Repeat(m.guides.Bottom, len(prefix)-1)
+		prefix = " "
+	}
+
 	line := cursor +
-		strings.Repeat(" ", m.prefixColumn(i)-cursorWidth) +
-		prefixStyle.Render(m.prefix(i)) +
+		m.guideStyle.Render(guide) +
+		prefixStyle.Render(prefix) +
 		itemStyle.Render(m.nodes[i].label)
 	if width := m.contentWidth(); width > 0 {
 		line = ansi.Truncate(line, width, "…")

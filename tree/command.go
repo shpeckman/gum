@@ -43,6 +43,7 @@ func (o Options) Run() error {
 		expandedPrefix:  o.ExpandedPrefix,
 		collapsedPrefix: o.CollapsedPrefix,
 		leafPrefix:      o.LeafPrefix,
+		guides:          style.Border[o.Guides],
 		header:          o.Header,
 		showHelp:        o.ShowHelp,
 		help:            help.New(),
@@ -52,6 +53,7 @@ func (o Options) Run() error {
 		cursorStyle:     o.CursorStyle.ToLipgloss(),
 		headerStyle:     o.HeaderStyle.ToLipgloss(),
 		prefixStyle:     o.PrefixStyle.ToLipgloss(),
+		guideStyle:      o.GuideStyle.ToLipgloss(),
 		itemStyle:       o.ItemStyle.ToLipgloss(),
 	}
 	m.setAllExpanded(o.Expanded)
