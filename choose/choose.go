@@ -12,11 +12,13 @@ package choose
 
 import (
 	"strings"
+	"time"
 
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/paginator"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/gum/v2/mouse"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/exp/ordered"
 )
@@ -117,6 +119,11 @@ type model struct {
 	help             help.Model
 	keymap           keymap
 
+	mouse         bool
+	mouseBindings mouse.Options
+	clicks        mouse.Clicks
+	maxHeight     int // height to use when the screen has room for it
+
 	// styles
 	cursorStyle       lipgloss.Style
 	headerStyle       lipgloss.Style
@@ -138,7 +145,17 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.hasDarkBG = msg.IsDark()
 		return m, nil
 	case tea.WindowSizeMsg:
+		if m.mouse {
+			m.fit(msg.Height)
+		}
 		return m, nil
+
+	case tea.MouseWheelMsg:
+		m.moveTo(m.index + mouse.WheelDelta(msg))
+		return m, nil
+
+	case tea.MouseClickMsg:
+		return m.click(tea.Mouse(msg), time.Now())
 
 	case tea.KeyPressMsg:
 		start, end := m.paginator.GetSliceBounds(len(m.items))
@@ -218,6 +235,85 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
+// actionKeys are the keys performing the actions that clicks are bound to.
+var actionKeys = map[string]tea.KeyPressMsg{
+	mouse.Toggle:    {Code: 'x', Text: "x"},
+	mouse.ToggleAll: {Code: 'a', Text: "a"},
+	mouse.Submit:    {Code: tea.KeyEnter},
+	mouse.Quit:      {Code: tea.KeyEscape},
+}
+
+// click performs the action bound to a click on the item under the pointer.
+func (m model) click(at tea.Mouse, now time.Time) (tea.Model, tea.Cmd) {
+	i, ok := m.itemAt(at.Y)
+	if !ok {
+		m.clicks.Reset()
+		return m, nil
+	}
+
+	var action string
+	x := at.X - m.padding[3] - lipgloss.Width(m.cursor)
+	if at.Button == tea.MouseLeft && m.limit > 1 && x >= 0 && x < lipgloss.Width(m.prefix(i)) {
+		// Quick clicks on the prefix keep toggling instead of being taken for a
+		// double click.
+		m.clicks.Reset()
+		action = mouse.Toggle
+	} else {
+		action = m.clicks.Resolve(m.mouseBindings, at.Button, i, now)
+	}
+	if action == mouse.None {
+		return m, nil
+	}
+
+	m.moveTo(i)
+	if press, ok := actionKeys[action]; ok {
+		return m.Update(press)
+	}
+	return m, nil
+}
+
+// itemAt returns the index of the item on the given row of the screen, and
+// whether there is one. Items can span several rows.
+func (m model) itemAt(y int) (int, bool) {
+	y -= m.padding[0]
+	if m.header != "" {
+		y -= lipgloss.Height(m.headerStyle.Render(m.header))
+	}
+	if y < 0 {
+		return 0, false
+	}
+	start, end := m.paginator.GetSliceBounds(len(m.items))
+	for i := start; i < end; i++ {
+		y -= lipgloss.Height(m.itemView(i))
+		if y < 0 {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
+// moveTo puts the cursor on the item closest to the given index.
+func (m *model) moveTo(index int) {
+	m.index = ordered.Clamp(index, 0, len(m.items)-1)
+	m.paginator.Page = m.index / m.height
+}
+
+// fit limits the height of the list to what the screen has room for.
+func (m *model) fit(screen int) {
+	const pagination = 2
+	available := screen - m.padding[0] - m.padding[2] - pagination
+	if m.header != "" {
+		available -= lipgloss.Height(m.headerStyle.Render(m.header))
+	}
+	if m.showHelp {
+		available -= 1 + lipgloss.Height(m.help.View(m.keymap))
+	}
+	m.height = max(min(m.maxHeight, available), 1)
+	m.paginator.PerPage = m.height
+	m.paginator.SetTotalPages(len(m.items))
+	m.moveTo(m.index)
+}
+
 func (m model) selectAll() model {
 	for i := range m.items {
 		if m.numSelected >= m.limit {
@@ -244,6 +340,31 @@ func (m model) deselectAll() model {
 	return m
 }
 
+// prefix returns the marker shown before the text of an item.
+func (m model) prefix(i int) string {
+	switch {
+	case m.items[i].selected:
+		return m.selectedPrefix
+	case i == m.index:
+		return m.cursorPrefix
+	default:
+		return m.unselectedPrefix
+	}
+}
+
+func (m model) itemView(i int) string {
+	cursor := strings.Repeat(" ", lipgloss.Width(m.cursor))
+	itemStyle := m.itemStyle
+	if i == m.index {
+		cursor = m.cursorStyle.Render(m.cursor)
+		itemStyle = m.cursorStyle
+	}
+	if m.items[i].selected {
+		itemStyle = m.selectedItemStyle
+	}
+	return cursor + itemStyle.Render(m.prefix(i)+m.items[i].text)
+}
+
 func (m model) View() tea.View {
 	if m.quitting {
 		return tea.NewView("")
@@ -252,23 +373,9 @@ func (m model) View() tea.View {
 	var s strings.Builder
 
 	start, end := m.paginator.GetSliceBounds(len(m.items))
-	for i, item := range m.items[start:end] {
-		if i == m.index%m.height {
-			s.WriteString(m.cursorStyle.Render(m.cursor))
-		} else {
-			s.WriteString(strings.Repeat(" ", lipgloss.Width(m.cursor)))
-		}
-
-		if item.selected {
-			s.WriteString(m.selectedItemStyle.Render(m.selectedPrefix + item.text))
-		} else if i == m.index%m.height {
-			s.WriteString(m.cursorStyle.Render(m.cursorPrefix + item.text))
-		} else {
-			s.WriteString(m.itemStyle.Render(m.unselectedPrefix + item.text))
-		}
-		if i != m.height {
-			s.WriteRune('\n')
-		}
+	for i := start; i < end; i++ {
+		s.WriteString(m.itemView(i))
+		s.WriteRune('\n')
 	}
 
 	if m.paginator.TotalPages > 1 {
@@ -292,7 +399,11 @@ func (m model) View() tea.View {
 	}
 
 	view := lipgloss.JoinVertical(lipgloss.Left, parts...)
-	return tea.NewView(lipgloss.NewStyle().
+	v := tea.NewView(lipgloss.NewStyle().
 		Padding(m.padding...).
 		Render(view))
+	if m.mouse {
+		mouse.Enable(&v)
+	}
+	return v
 }

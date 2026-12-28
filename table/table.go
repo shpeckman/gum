@@ -17,11 +17,14 @@ package table
 import (
 	"fmt"
 	"strconv"
+	"strings"
+	"time"
 
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/table"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/gum/v2/mouse"
 	"charm.land/lipgloss/v2"
 )
 
@@ -74,6 +77,12 @@ type model struct {
 	help      help.Model
 	keymap    keymap
 	padding   []int
+
+	mouse         bool
+	mouseBindings mouse.Options
+	clicks        mouse.Clicks
+	styles        table.Styles
+	maxHeight     int // rows to show when the screen has room for them
 }
 
 func (m model) Init() tea.Cmd { return nil }
@@ -96,6 +105,15 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 
 	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		if m.mouse {
+			m.fit(msg.Height)
+		}
+	case tea.MouseWheelMsg:
+		m.move(mouse.WheelDelta(msg))
+		return m, nil
+	case tea.MouseClickMsg:
+		return m.click(tea.Mouse(msg), time.Now())
 	case tea.KeyPressMsg:
 		km := m.keymap
 		switch {
@@ -116,6 +134,77 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
+// actionKeys are the keys performing the actions that clicks are bound to.
+var actionKeys = map[string]tea.KeyPressMsg{
+	mouse.Submit: {Code: tea.KeyEnter},
+	mouse.Quit:   {Code: tea.KeyEscape},
+}
+
+// click performs the action bound to a click on the row under the pointer.
+func (m model) click(at tea.Mouse, now time.Time) (tea.Model, tea.Cmd) {
+	i, ok := m.rowAt(at.Y - m.padding[0])
+	if !ok {
+		m.clicks.Reset()
+		return m, nil
+	}
+	action := m.clicks.Resolve(m.mouseBindings, at.Button, i, now)
+	if action == mouse.None {
+		return m, nil
+	}
+
+	m.move(i - m.table.Cursor())
+	if press, ok := actionKeys[action]; ok {
+		return m.Update(press)
+	}
+	return m, nil
+}
+
+// rowAt returns the index of the row on the given line of the table, and
+// whether there is one.
+//
+// The table does not tell which rows it shows, so this marks the selected one
+// and looks for it in what the table renders.
+func (m model) rowAt(y int) (int, bool) {
+	const marker = "\ue000"
+	styles := m.styles
+	styles.Selected = lipgloss.NewStyle().Transform(func(s string) string { return marker + s })
+	m.table.SetStyles(styles)
+
+	lines := strings.Split(m.table.View(), "\n")
+	first := len(lines) - m.table.Height()
+	if y < first || y >= len(lines) {
+		return 0, false
+	}
+	for line := first; line < len(lines); line++ {
+		if strings.Contains(lines[line], marker) {
+			i := m.table.Cursor() + y - line
+			return i, i >= 0 && i < len(m.table.Rows())
+		}
+	}
+	return 0, false
+}
+
+// move moves the cursor down by a number of rows, or up if it is negative. The
+// table only scrolls smoothly when moving by one row at a time.
+func (m *model) move(delta int) {
+	for ; delta > 0; delta-- {
+		m.table.MoveDown(1)
+	}
+	for ; delta < 0; delta++ {
+		m.table.MoveUp(1)
+	}
+}
+
+// fit limits the height of the table to what the screen has room for.
+func (m *model) fit(screen int) {
+	headerHeight := lipgloss.Height(m.table.View()) - m.table.Height()
+	available := screen - m.padding[0] - m.padding[2]
+	if m.showHelp {
+		available--
+	}
+	m.table.SetHeight(max(min(m.maxHeight+headerHeight, available), headerHeight+1))
+}
+
 func (m model) View() tea.View {
 	if m.quitting {
 		return tea.NewView("")
@@ -124,9 +213,13 @@ func (m model) View() tea.View {
 	if m.showHelp {
 		s += "\n" + m.countView() + m.help.View(m.keymap)
 	}
-	return tea.NewView(lipgloss.NewStyle().
+	v := tea.NewView(lipgloss.NewStyle().
 		Padding(m.padding...).
 		Render(s))
+	if m.mouse {
+		mouse.Enable(&v)
+	}
+	return v
 }
 
 func numLen(i int) int {

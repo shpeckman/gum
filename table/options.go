@@ -3,6 +3,7 @@ package table
 import (
 	"time"
 
+	"charm.land/gum/v2/mouse"
 	"charm.land/gum/v2/style"
 )
 
@@ -27,4 +28,7 @@ type Options struct {
 	ReturnColumn  int           `short:"r" help:"Which column number should be returned instead of whole row as string. Default=0 returns whole Row" default:"0"`
 	Timeout       time.Duration `help:"Timeout until choose returns selected element" default:"0s" env:"GUM_TABLE_TIMEOUT"`
 	Padding       string        `help:"Padding" default:"${defaultPadding}" group:"Style Flags" env:"GUM_TABLE_PADDING"`
+	Mouse         bool          `help:"Enable the mouse, using the full screen" default:"false" negatable:"" group:"Mouse Flags" env:"GUM_TABLE_MOUSE,GUM_MOUSE"`
+
+	MouseBindings mouse.Options `embed:"" prefix:"mouse." set:"mouseActions=none,focus,submit,quit" set:"defaultMouseLeft=focus" set:"defaultMouseLeftDouble=submit" envprefix:"GUM_TABLE_MOUSE_"` //nolint:staticcheck
 }

@@ -31,16 +31,6 @@ import (
 // before its size is known.
 const fallbackHeight = 10
 
-// Actions that keys and clicks are bound to. Clicks name them in flags, see
-// Options.MouseBindings.
-const (
-	actionFocus     = "focus" // clicking an item always focuses it
-	actionToggle    = "toggle"
-	actionToggleAll = "toggle-all"
-	actionSubmit    = "submit"
-	actionQuit      = "quit"
-)
-
 func defaultKeymap() keymap {
 	return keymap{
 		Down: key.NewBinding(
@@ -170,12 +160,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.moveTo(m.index)
 
 	case tea.MouseWheelMsg:
-		switch msg.Button {
-		case tea.MouseWheelUp:
-			m.scroll(-mouse.WheelRows)
-		case tea.MouseWheelDown:
-			m.scroll(mouse.WheelRows)
-		}
+		m.scroll(mouse.WheelDelta(msg))
 
 	case tea.MouseClickMsg:
 		return m, m.click(tea.Mouse(msg), time.Now())
@@ -200,16 +185,16 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case key.Matches(msg, km.Collapse):
 			m.collapse()
 		case key.Matches(msg, km.Toggle):
-			return m, m.act(actionToggle)
+			return m, m.act(mouse.Toggle)
 		case key.Matches(msg, km.ToggleAll):
-			return m, m.act(actionToggleAll)
+			return m, m.act(mouse.ToggleAll)
 		case key.Matches(msg, km.Quit):
-			return m, m.act(actionQuit)
+			return m, m.act(mouse.Quit)
 		case key.Matches(msg, km.Abort):
 			m.quitting = true
 			return m, tea.Interrupt
 		case key.Matches(msg, km.Submit):
-			return m, m.act(actionSubmit)
+			return m, m.act(mouse.Submit)
 		}
 	}
 	return m, nil
@@ -218,17 +203,17 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // act performs an action on the current node.
 func (m *model) act(action string) tea.Cmd {
 	switch action {
-	case actionToggle:
+	case mouse.Toggle:
 		m.setExpanded(m.current(), !m.nodes[m.current()].expanded)
-	case actionToggleAll:
+	case mouse.ToggleAll:
 		current := m.current()
 		m.setAllExpanded(m.anyCollapsed())
 		m.refresh(current)
-	case actionSubmit:
+	case mouse.Submit:
 		m.submitted = true
 		m.quitting = true
 		return tea.Quit
-	case actionQuit:
+	case mouse.Quit:
 		m.quitting = true
 		return tea.Quit
 	}
@@ -251,7 +236,7 @@ func (m *model) click(at tea.Mouse, now time.Time) tea.Cmd {
 			// for a double click.
 			m.clicks.Reset()
 			m.moveTo(row)
-			return m.act(actionToggle)
+			return m.act(mouse.Toggle)
 		}
 	}
 
@@ -410,10 +395,7 @@ func (m model) View() tea.View {
 		Padding(m.padding...).
 		Render(lipgloss.JoinVertical(lipgloss.Left, parts...)))
 	if m.mouse {
-		// Clicks are positioned on the screen, so the view has to start at its
-		// top left corner.
-		v.AltScreen = true
-		v.MouseMode = tea.MouseModeCellMotion
+		mouse.Enable(&v)
 	}
 	return v
 }

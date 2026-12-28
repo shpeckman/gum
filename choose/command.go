@@ -140,6 +140,9 @@ func (o Options) Run() error {
 		showHelp:          o.ShowHelp,
 		help:              help.New(),
 		keymap:            km,
+		mouse:             o.Mouse,
+		mouseBindings:     o.MouseBindings,
+		maxHeight:         o.Height,
 	}
 
 	ctx, cancel := timeout.Context(o.Timeout)

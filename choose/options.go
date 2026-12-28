@@ -3,6 +3,7 @@ package choose
 import (
 	"time"
 
+	"charm.land/gum/v2/mouse"
 	"charm.land/gum/v2/style"
 )
 
@@ -28,6 +29,9 @@ type Options struct {
 	StripANSI        bool          `help:"Strip ANSI sequences when reading from STDIN" default:"true" negatable:"" env:"GUM_CHOOSE_STRIP_ANSI"`
 	Padding          string        `help:"Padding" default:"${defaultPadding}" group:"Style Flags" env:"GUM_CHOOSE_PADDING"`
 	QuietEmpty       bool          `help:"Do not print diagnostics if no options are selected" default:"false" negatable:"" env:"GUM_CHOOSE_QUIET_EMPTY"`
+	Mouse            bool          `help:"Enable the mouse, using the full screen" default:"false" negatable:"" group:"Mouse Flags" env:"GUM_CHOOSE_MOUSE,GUM_MOUSE"`
+
+	MouseBindings mouse.Options `embed:"" prefix:"mouse." set:"mouseActions=none,focus,toggle,toggle-all,submit,quit" set:"defaultMouseLeft=focus" set:"defaultMouseLeftDouble=submit" set:"defaultMouseRight=toggle" envprefix:"GUM_CHOOSE_MOUSE_"` //nolint:staticcheck
 
 	CursorStyle       style.Styles `embed:"" prefix:"cursor." set:"defaultForeground=212" envprefix:"GUM_CHOOSE_CURSOR_"`
 	HeaderStyle       style.Styles `embed:"" prefix:"header." set:"defaultForeground=99" envprefix:"GUM_CHOOSE_HEADER_"`

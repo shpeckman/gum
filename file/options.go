@@ -3,6 +3,7 @@ package file
 import (
 	"time"
 
+	"charm.land/gum/v2/mouse"
 	"charm.land/gum/v2/style"
 )
 
@@ -31,4 +32,7 @@ type Options struct {
 	FileSizeStyle    style.Styles `embed:"" prefix:"file-size." help:"The style to use for file sizes" set:"defaultWidth=8" set:"defaultAlign=right" set:"defaultForeground=240"  envprefix:"GUM_FILE_FILE_SIZE_"` //nolint:staticcheck
 	HeaderStyle      style.Styles `embed:"" prefix:"header." set:"defaultForeground=99" envprefix:"GUM_FILE_HEADER_"`
 	Padding          string       `help:"Padding" default:"${defaultPadding}" group:"Style Flags" env:"GUM_FILE_PADDING"`
+	Mouse            bool         `help:"Enable the mouse, using the full screen" default:"false" negatable:"" group:"Mouse Flags" env:"GUM_FILE_MOUSE,GUM_MOUSE"`
+
+	MouseBindings mouse.Options `embed:"" prefix:"mouse." set:"mouseActions=none,focus,open,back,submit,quit" set:"defaultMouseLeft=focus" set:"defaultMouseLeftDouble=submit" set:"defaultMouseRight=back" envprefix:"GUM_FILE_MOUSE_"` //nolint:staticcheck
 }

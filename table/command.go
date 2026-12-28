@@ -144,12 +144,16 @@ func (o Options) Run() error {
 	defer cancel()
 
 	m := model{
-		table:     table,
-		showHelp:  o.ShowHelp,
-		hideCount: o.HideCount,
-		help:      help.New(),
-		keymap:    defaultKeymap(),
-		padding:   []int{top, right, bottom, left},
+		table:         table,
+		showHelp:      o.ShowHelp,
+		hideCount:     o.HideCount,
+		help:          help.New(),
+		keymap:        defaultKeymap(),
+		padding:       []int{top, right, bottom, left},
+		mouse:         o.Mouse,
+		mouseBindings: o.MouseBindings,
+		styles:        styles,
+		maxHeight:     table.Height(),
 	}
 	tm, err := tea.NewProgram(
 		m,

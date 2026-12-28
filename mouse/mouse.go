@@ -11,11 +11,39 @@ const (
 	// None is the action of a click that is not bound to anything.
 	None = "none"
 
+	// Actions that several commands share. Clicking an item focuses it whatever
+	// the action is.
+	Focus     = "focus"
+	Toggle    = "toggle"
+	ToggleAll = "toggle-all"
+	Submit    = "submit"
+	Quit      = "quit"
+
 	// WheelRows is the number of rows to scroll by for each step of the wheel.
 	WheelRows = 3
 
 	doubleClickInterval = 400 * time.Millisecond
 )
+
+// Enable turns on the mouse for a view. Clicks are positioned on the screen, so
+// this also makes the view start at its top left corner, using the full screen.
+func Enable(v *tea.View) {
+	v.AltScreen = true
+	v.MouseMode = tea.MouseModeCellMotion
+}
+
+// WheelDelta returns the number of rows to scroll down by for a step of the
+// wheel, negative to scroll up.
+func WheelDelta(msg tea.MouseWheelMsg) int {
+	switch msg.Button {
+	case tea.MouseWheelUp:
+		return -WheelRows
+	case tea.MouseWheelDown:
+		return WheelRows
+	default:
+		return 0
+	}
+}
 
 // Options is a flag set binding clicks to the actions of a command.
 //

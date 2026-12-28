@@ -15,6 +15,7 @@ import (
 	"charm.land/bubbles/v2/key"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/gum/v2/mouse"
 	"charm.land/lipgloss/v2"
 )
 
@@ -92,6 +93,8 @@ type model struct {
 	selectedStyle   lipgloss.Style
 	unselectedStyle lipgloss.Style
 	padding         []int
+
+	mouse bool
 }
 
 func (m model) Init() tea.Cmd { return nil }
@@ -100,6 +103,13 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		return m, nil
+	case tea.MouseClickMsg:
+		confirmation, ok := m.buttonAt(msg.X, msg.Y)
+		if ok && msg.Button == tea.MouseLeft {
+			m.confirmation = confirmation
+			m.quitting = true
+			return m, tea.Quit
+		}
 	case tea.KeyPressMsg:
 		switch {
 		case key.Matches(msg, m.keys.Abort):
@@ -130,20 +140,47 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// buttonStyles returns the styles of the affirmative and negative buttons.
+func (m model) buttonStyles() (aff, neg lipgloss.Style) {
+	if m.confirmation {
+		return m.selectedStyle, m.unselectedStyle
+	}
+	return m.unselectedStyle, m.selectedStyle
+}
+
+func (m model) promptView() string { return m.promptStyle.Render(m.prompt) + "\n" }
+
+// buttonAt returns the answer of the button at a position on the screen, and
+// whether there is one. The margins around a button are not part of it.
+func (m model) buttonAt(x, y int) (confirmation, ok bool) {
+	x -= m.padding[3]
+	y -= m.padding[0] + lipgloss.Height(m.promptView())
+
+	affStyle, negStyle := m.buttonStyles()
+	aff := affStyle.Render(m.affirmative)
+	if inside(affStyle, aff, x, y) {
+		return true, true
+	}
+	if m.negative == "" {
+		return false, false
+	}
+	return false, inside(negStyle, negStyle.Render(m.negative), x-lipgloss.Width(aff), y)
+}
+
+// inside returns whether a position in a rendered block is within its margins.
+func inside(s lipgloss.Style, block string, x, y int) bool {
+	top, right, bottom, left := s.GetMargin()
+	return x >= left && x < lipgloss.Width(block)-right &&
+		y >= top && y < lipgloss.Height(block)-bottom
+}
+
 func (m model) View() tea.View {
 	if m.quitting {
 		return tea.NewView("")
 	}
 
-	var aff, neg string
-
-	if m.confirmation {
-		aff = m.selectedStyle.Render(m.affirmative)
-		neg = m.unselectedStyle.Render(m.negative)
-	} else {
-		aff = m.unselectedStyle.Render(m.affirmative)
-		neg = m.selectedStyle.Render(m.negative)
-	}
+	affStyle, negStyle := m.buttonStyles()
+	aff, neg := affStyle.Render(m.affirmative), negStyle.Render(m.negative)
 
 	// If the option is intentionally empty, do not show it.
 	if m.negative == "" {
@@ -151,7 +188,7 @@ func (m model) View() tea.View {
 	}
 
 	parts := []string{
-		m.promptStyle.Render(m.prompt) + "\n",
+		m.promptView(),
 		lipgloss.JoinHorizontal(lipgloss.Left, aff, neg),
 	}
 
@@ -159,10 +196,14 @@ func (m model) View() tea.View {
 		parts = append(parts, "", m.help.View(m.keys))
 	}
 
-	return tea.NewView(lipgloss.NewStyle().
+	v := tea.NewView(lipgloss.NewStyle().
 		Padding(m.padding...).
 		Render(lipgloss.JoinVertical(
 			lipgloss.Left,
 			parts...,
 		)))
+	if m.mouse {
+		mouse.Enable(&v)
+	}
+	return v
 }
