@@ -19,6 +19,7 @@ type Options struct {
 	ExpandedPrefix  string        `help:"Prefix to show on expanded items" default:"▾ " env:"GUM_TREE_EXPANDED_PREFIX"`
 	CollapsedPrefix string        `help:"Prefix to show on collapsed items" default:"▸ " env:"GUM_TREE_COLLAPSED_PREFIX"`
 	LeafPrefix      string        `help:"Prefix to show on items without children" default:"  " env:"GUM_TREE_LEAF_PREFIX"`
+	Guides          string        `help:"Lines connecting items to their parent (${enum})" enum:"none,normal,rounded,thick,double" default:"none" env:"GUM_TREE_GUIDES"`
 	Header          string        `help:"Header value" default:"Choose:" env:"GUM_TREE_HEADER"`
 	ShowHelp        bool          `help:"Show help keybinds" default:"true" negatable:"" env:"GUM_TREE_SHOW_HELP"`
 	Timeout         time.Duration `help:"Timeout until command aborts without a selection" default:"0s" env:"GUM_TREE_TIMEOUT"`
@@ -32,5 +33,6 @@ type Options struct {
 	CursorStyle style.Styles `embed:"" prefix:"cursor." set:"defaultForeground=212" envprefix:"GUM_TREE_CURSOR_"`
 	HeaderStyle style.Styles `embed:"" prefix:"header." set:"defaultForeground=99" envprefix:"GUM_TREE_HEADER_"`
 	PrefixStyle style.Styles `embed:"" prefix:"prefix." set:"defaultForeground=240" envprefix:"GUM_TREE_PREFIX_"`
+	GuideStyle  style.Styles `embed:"" prefix:"guide." set:"defaultForeground=240" set:"defaultFaint=true" envprefix:"GUM_TREE_GUIDE_"` //nolint:staticcheck
 	ItemStyle   style.Styles `embed:"" prefix:"item." hidden:"" envprefix:"GUM_TREE_ITEM_"`
 }

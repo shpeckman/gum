@@ -358,6 +358,19 @@ git ls-files | gum tree --delimiter / --mouse --mouse.middle toggle-all
 export GUM_TREE_MOUSE=true
 ```
 
+Use `--guides` to connect items to their parent with dim lines, either `normal`,
+`rounded`, `thick` or `double`. Change their color with `--guide.foreground`:
+
+```bash
+git ls-files | gum tree --delimiter / --guides rounded
+# ▾ tree
+# ├── command.go
+# ╰── tree.go
+
+# Always show guides
+export GUM_TREE_GUIDES=rounded
+```
+
 Customize the prefixes and colors:
 
 ```bash
