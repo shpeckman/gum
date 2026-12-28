@@ -57,90 +57,23 @@ Check out the [complete example](https://github.com/charmbracelet/gum/blob/main/
 
 <img alt="Running the ./examples/commit.sh script to commit to git" width="600" src="https://vhs.charm.sh/vhs-7rRq3LsEuJVwhwr0xf6Er7.gif">
 
-## Installation
+## Build from source
 
-Use a package manager:
-
-```bash
-# macOS or Linux
-brew install gum
-
-# Arch Linux (btw)
-pacman -S gum
-
-# Fedora or EPEL 10
-dnf install gum
-
-# Nix
-nix-env -iA nixpkgs.gum
-
-# Flox
-flox install gum
-
-# Windows (via WinGet or Scoop)
-winget install charmbracelet.gum
-scoop install charm-gum
-```
-
-<details>
-<summary>Debian/Ubuntu</summary>
+You need [Git](https://git-scm.com) and [Go](https://go.dev/dl/) 1.26.7 or newer.
 
 ```bash
-sudo mkdir -p /etc/apt/keyrings
-curl -fsSL https://repo.charm.sh/apt/gpg.key | sudo gpg --dearmor -o /etc/apt/keyrings/charm.gpg
-echo "deb [signed-by=/etc/apt/keyrings/charm.gpg] https://repo.charm.sh/apt/ * *" | sudo tee /etc/apt/sources.list.d/charm.list
-sudo apt update && sudo apt install gum
+git clone https://github.com/shpeckman/gum.git
+cd gum
+go build .
+./gum --version
 ```
 
-</details>
-
-<details>
-<summary>Fedora/RHEL/OpenSuse</summary>
+To install it to `$(go env GOPATH)/bin` (or `$GOBIN`, if set) instead, which has to be
+in your `$PATH`:
 
 ```bash
-echo '[charm]
-name=Charm
-baseurl=https://repo.charm.sh/yum/
-enabled=1
-gpgcheck=1
-gpgkey=https://repo.charm.sh/yum/gpg.key' | sudo tee /etc/yum.repos.d/charm.repo
-sudo rpm --import https://repo.charm.sh/yum/gpg.key
-
-# yum
-sudo yum install gum
-
-# zypper
-sudo zypper refresh
-sudo zypper install gum
+go install .
 ```
-
-</details>
-
-<details>
-<summary>FreeBSD</summary>
-
-```bash
-# packages
-sudo pkg install gum
-
-# ports
-cd /usr/ports/devel/gum && sudo make install clean
-```
-
-</details>
-
-Or download it:
-
-- [Packages][releases] are available in Debian, RPM, and Alpine formats
-- [Binaries][releases] are available for Linux, macOS, Windows, FreeBSD, OpenBSD, and NetBSD
-
-Or just install it with `go`:
-
-```bash
-go install charm.land/gum/v2@latest
-```
-
-[releases]: https://github.com/charmbracelet/gum/releases
 
 ## Commands
 
@@ -505,8 +438,13 @@ ANSWERS=$(gum chat --json -- bash wizard.sh) && jq -r .name <<< "$ANSWERS"
 | `file`     | the full path of a file                   | `path` to start in, `directory`     |
 | `note`     | `true`, only shows its text               |                                     |
 
-With `directory` set to `true`, `file` asks for a directory instead. In `choose`,
-`/` searches the options.
+With `directory` set to `true`, `file` asks for a directory instead:
+
+<img src="./.github/images/chat-file.png" width="600" alt="Gum chat asking where a project should go, with a list of directories" />
+
+In `choose`, `/` searches the options:
+
+<img src="./.github/images/chat-search.png" width="600" alt="Gum chat asking for a license, with a search for bsd that leaves two options" />
 
 To reject the last answer, print its step again with an `error`. It is shown below
 the question, with the answer still there to change:
@@ -514,6 +452,8 @@ the question, with the answer still there to change:
 ```json
 {"id": "name", "message": "Project name?", "error": "Already exists"}
 ```
+
+<img src="./.github/images/chat-error.png" width="600" alt="Gum chat showing a note, and a project name that was rejected because it already exists" />
 
 Every step needs an `id` and can have a `message`, a `description` and an initial
 `value`. Going back drops the later answers, so the command can branch on earlier
