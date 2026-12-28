@@ -49,7 +49,13 @@ func (o Options) Run() error {
 	a.SetStyles(styles)
 	cursor.TextArea(&a, o.CursorMode, o.CursorStyle)
 
-	a.SetWidth(max(0, o.Width-left-right))
+	if o.Width < 1 {
+		// The width of the terminal is not known yet. Start out wide, as wrapping
+		// the value at a narrow width would scroll past its end.
+		a.SetWidth(a.MaxWidth)
+	} else {
+		a.SetWidth(max(0, o.Width-left-right))
+	}
 	a.SetHeight(max(0, o.Height-top-bottom))
 	a.SetValue(o.Value)
 
