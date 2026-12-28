@@ -139,6 +139,9 @@ func (o Options) Run() error {
 	}
 
 	table := table.New(opts...)
+	// Without a width the table only shows its header, which is as wide as the
+	// rows are.
+	table.SetWidth(lipgloss.Width(table.View()))
 
 	ctx, cancel := timeout.Context(o.Timeout)
 	defer cancel()
