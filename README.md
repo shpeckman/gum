@@ -321,13 +321,34 @@ gum tree "Fruit" "  Strawberry" "  Banana" "Mint" "  Spearmint"
 # Fruit/Strawberry
 ```
 
+Use `--expanded` to start with every item expanded:
+
+```bash
+gum tree --expanded --header "Deploy:" \
+    staging "  api" "  web" \
+    production "  api" "  web"
+# production/api
+```
+
+<img src="./.github/images/tree-deploy.png" width="600" alt="Gum tree with staging and production expanded and the production api selected" />
+
 Or by a delimiter, with the `--delimiter` flag:
 
 ```bash
-$EDITOR "$(git ls-files | gum tree --delimiter /)"
+$EDITOR "$(git ls-files | gum tree --delimiter / --header "Open:" --height 14)"
 ```
 
-Use `--expanded` to start with every item expanded.
+<img src="./.github/images/tree-files.png" width="600" alt="Gum tree showing the files of a repository with two directories expanded" />
+
+Customize the prefixes and colors:
+
+```bash
+go list -deps . | gum tree --delimiter / --header "Go packages:" --height 12 \
+    --cursor "→ " --cursor.foreground 42 --prefix.foreground 214 \
+    --expanded-prefix "[-] " --collapsed-prefix "[+] " --leaf-prefix "    "
+```
+
+<img src="./.github/images/tree-styled.png" width="600" alt="Gum tree showing Go packages with custom prefixes and colors" />
 
 ## Style
 
