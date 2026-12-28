@@ -368,6 +368,9 @@ go list -deps . | gum tree --delimiter / --header "Go packages:" --height 12 \
 
 <img src="./.github/images/tree-styled.png" width="600" alt="Gum tree showing Go packages with custom prefixes and colors" />
 
+Run [`./examples/tree.sh`](./examples/tree.sh) to try the examples in
+[`examples/tree`](./examples/tree/).
+
 ## Style
 
 Pretty print any string with any layout with one command.
