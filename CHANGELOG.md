@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [2.2.0] - 2026-12-29
+
+### Added
+
+- add interactive git graph widget
+
 ## [2.1.0] - 2026-12-29
 
 ### Added
