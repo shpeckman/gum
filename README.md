@@ -57,6 +57,17 @@ Check out the [complete example](https://github.com/charmbracelet/gum/blob/main/
 
 <img alt="Running the ./examples/commit.sh script to commit to git" width="600" src="https://vhs.charm.sh/vhs-7rRq3LsEuJVwhwr0xf6Er7.gif">
 
+## Install
+
+On Linux (x86_64, aarch64 and riscv64), install a precompiled binary to
+`~/.local/bin`, with its manual page and shell completions:
+
+```bash
+curl -fsSL https://github.com/shpeckman/gum/releases/latest/download/install.sh | sh
+```
+
+Run it again to upgrade. On other systems, build it from source.
+
 ## Build from source
 
 You need [Git](https://git-scm.com) and [Go](https://go.dev/dl/) 1.26.7 or newer.
