@@ -10,6 +10,7 @@ import (
 	"charm.land/gum/v2/file"
 	"charm.land/gum/v2/filter"
 	"charm.land/gum/v2/format"
+	"charm.land/gum/v2/graph"
 	"charm.land/gum/v2/input"
 	"charm.land/gum/v2/join"
 	"charm.land/gum/v2/log"
@@ -112,6 +113,16 @@ type Gum struct {
 	// `template` strings, or embedded `emoji` strings.
 	// For more information see the format/README.md file.
 	Format format.Options `cmd:"" help:"Format a string using a template"`
+
+	// Graph provides an interface to pick a commit from a Git history graph.
+	// The graph includes branch and merge lanes. Move between commits with the
+	// arrow keys and press enter to print the selected commit hash.
+	//
+	// Press v on two commits to print their range instead.
+	//
+	// $ gum graph --all --max-count 500
+	//
+	Graph graph.Options `cmd:"" help:"Pick a commit from a Git history graph"`
 
 	// Input provides a shell script interface for the text input bubble.
 	// https://github.com/charmbracelet/bubbles/tree/master/textinput
