@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [2.3.1] - 2026-12-29
+
+### Fixed
+
+- render native git history graph
+
 ## [2.3.0] - 2026-12-29
 
 ### Added

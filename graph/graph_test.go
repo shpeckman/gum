@@ -16,14 +16,16 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-const sampleLog = "*   \x00aaaa\x00a\x00merge\n" +
-	"|\\  \n" +
-	"| * \x00bbbb\x00b\x00side\n" +
-	"|/  \n" +
-	"* \x00cccc\x00c\x00base\n"
+const sampleLog = "\x00aaaa\x00bbbb cccc\x00a\x00merge\n" +
+	"\x00bbbb\x00cccc\x00b\x00side\n" +
+	"\x00cccc\x00\x00c\x00base\n"
 
 func newModel(height int) model {
-	commits, rows := parseLog(sampleLog, 2)
+	commits, err := parseGitLog(sampleLog, []string{"hash", "message"}, false, time.Now())
+	if err != nil {
+		panic(err)
+	}
+	rows := buildRows(commits, false)
 	m := model{
 		commits:     commits,
 		rows:        rows,
@@ -51,35 +53,31 @@ func press(m model, keys ...rune) model {
 	return m
 }
 
-func TestParseLog(t *testing.T) {
-	commits, rows := parseLog(sampleLog, 2)
+func TestParseGitLog(t *testing.T) {
+	commits, err := parseGitLog(sampleLog, []string{"hash", "message"}, false, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got, want := len(commits), 3; got != want {
 		t.Fatalf("expected %d commits, got %d", want, got)
-	}
-	if got, want := len(rows), 5; got != want {
-		t.Fatalf("expected %d graph rows, got %d", want, got)
 	}
 	if got, want := commits[1].hash, "bbbb"; got != want {
 		t.Errorf("expected hash %q, got %q", want, got)
 	}
-	if got, want := rows[1].graph, "|\\  "; got != want {
-		t.Errorf("expected connector %q, got %q", want, got)
-	}
-	if rows[1].commit != -1 || rows[0].commit != 0 || rows[4].commit != 2 {
-		t.Errorf("unexpected row mapping: %+v", rows)
+	if got, want := len(commits[0].parents), 2; got != want {
+		t.Errorf("expected %d merge parents, got %d", want, got)
 	}
 }
 
-func TestParseLogColorAndMalformedRecords(t *testing.T) {
-	input := "\x1b[31m*\x1b[m \x00aaaa\x00a\x00message\n" +
-		"invalid record\x00text\n" +
-		"* \x00bbbb\x00too\x00many\x00fields\n"
-	commits, rows := parseLog(input, 2)
-	if got, want := len(commits), 1; got != want {
-		t.Fatalf("expected %d valid commit, got %d", want, got)
-	}
-	if got, want := len(rows), 1; got != want {
-		t.Errorf("expected valid graph rows, got %d rows", got)
+func TestParseGitLogMalformedRecords(t *testing.T) {
+	for _, input := range []string{
+		"not a record",
+		"\x00aaaa\x00missing fields\n",
+		"\x00\x00\x00a\x00message\n",
+	} {
+		if _, err := parseGitLog(input, []string{"hash", "message"}, false, time.Now()); err == nil {
+			t.Errorf("expected %q to fail", input)
+		}
 	}
 }
 
@@ -91,7 +89,7 @@ func TestLogFormat(t *testing.T) {
 	if !reflect.DeepEqual(fields, []string{"message", "hash"}) {
 		t.Errorf("unexpected fields: %q", fields)
 	}
-	if want := "%x00%H%x00%s%x00%h"; format != want {
+	if want := "%x00%H%x00%P%x00%s%x00%h"; format != want {
 		t.Errorf("expected %q, got %q", want, format)
 	}
 	for _, value := range []string{"", "body", "hash,hash", "hash,"} {
@@ -137,13 +135,13 @@ func screen(m tea.Model) string {
 func TestView(t *testing.T) {
 	m := newModel(3)
 	m = press(m, 'j')
-	want := "  *   a  merge\n  |\\\n> | * b  side"
+	want := "  ○    a  merge\n  ├─╮\n> ● │  b  side"
 	if got := screen(m); got != want {
 		t.Errorf("expected:\n%s\ngot:\n%s", want, got)
 	}
 
 	tm, _ := m.Update(tea.WindowSizeMsg{Width: 10, Height: 3})
-	want = "  *   a  …\n  |\\\n> | * b  …"
+	want = "  ○    a …\n  ├─╮\n> ● │  b …"
 	if got := screen(tm); got != want {
 		t.Errorf("expected:\n%s\ngot:\n%s", want, got)
 	}
@@ -239,18 +237,28 @@ func TestGitLogMergeRepository(t *testing.T) {
 	git("commit", "--quiet", "-m", "main")
 	git("merge", "--quiet", "--no-ff", "side", "-m", "merge")
 
-	output, err := (Options{Directory: dir, Order: "topo", Timestamp: "%Y"}).gitLog("%x00%H%x00%h%x00%s")
+	output, err := (Options{Directory: dir, Order: "topo", Timestamp: "%Y"}).gitLog("%x00%H%x00%P%x00%h%x00%s")
 	if err != nil {
 		t.Fatal(err)
 	}
-	commits, rows := parseLog(output, 2)
-	if got, want := len(commits), 4; got != want {
-		t.Fatalf("expected %d commits, got %d\n%s", want, got, output)
+	commits, err := parseGitLog(output, []string{"hash", "message"}, false, time.Now())
+	if err != nil {
+		t.Fatal(err)
 	}
 	if commits[0].fields[1] != "merge" {
 		t.Errorf("expected newest commit to be merge, got %q", commits[0].fields)
 	}
+	rows := withSubjects(buildRows(commits, false), commits, []string{"hash", "message"})
+	if got, want := len(commits), 4; got != want {
+		t.Fatalf("expected %d commits, got %d\n%s", want, got, output)
+	}
 	if len(rows) <= len(commits) {
 		t.Errorf("expected merge connector rows in %q", output)
+	}
+	if !strings.HasPrefix(rows[0].graph, "○") {
+		t.Errorf("expected merge node ○, got %q", rows[0].graph)
+	}
+	if rows[1].label != "merge" {
+		t.Errorf("expected merge subject on connector row, got %+v", rows[1])
 	}
 }

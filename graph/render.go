@@ -44,9 +44,9 @@ func buildRows(commits []commit, color bool) []row {
 				line.cell(i).lane = i
 			}
 		}
-		symbol := "*"
+		symbol := "●"
 		if len(current.parents) > 1 {
-			symbol = "M"
+			symbol = "○"
 		}
 		*line.cell(lane) = graphCell{node: symbol, lane: lane}
 		for i, id := range active {
@@ -107,7 +107,7 @@ func buildRows(commits []commit, color bool) []row {
 	}
 	rows := make([]row, len(grids))
 	for i, grid := range grids {
-		rows[i] = row{graph: grid.render(width, color), commit: mapping[i]}
+		rows[i] = row{graph: grid.render(width, color), commit: mapping[i], labelCommit: -1}
 	}
 	return rows
 }
@@ -216,6 +216,46 @@ func cellSymbol(cell graphCell) string {
 	default:
 		return " "
 	}
+}
+
+func withSubjects(rows []row, commits []commit, fields []string) []row {
+	message := -1
+	for i, field := range fields {
+		if field == "message" {
+			message = i
+			break
+		}
+	}
+	if message < 0 {
+		return rows
+	}
+	rowByCommit := make(map[int]int, len(commits))
+	for i, graphRow := range rows {
+		if graphRow.commit >= 0 {
+			rowByCommit[graphRow.commit] = i
+		}
+	}
+	for i := range commits {
+		label := commits[i].fields[message]
+		commits[i].fields = append(commits[i].fields[:message:message], commits[i].fields[message+1:]...)
+		if label == "" {
+			continue
+		}
+		r := rowByCommit[i]
+		graphRow := rows[r]
+		if r+1 < len(rows) && rows[r+1].commit < 0 {
+			rows[r+1].label = label
+			rows[r+1].labelCommit = i
+		} else {
+			rows = append(rows, row{
+				graph:       strings.Repeat(" ", lipgloss.Width(graphRow.graph)),
+				commit:      -1,
+				label:       label,
+				labelCommit: i,
+			})
+		}
+	}
+	return rows
 }
 
 func findLane(lanes []string, id string) int {

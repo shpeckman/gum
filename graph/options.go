@@ -13,10 +13,10 @@ type Options struct {
 
 	All       bool   `help:"Show commits reachable from every ref" default:"false" env:"GUM_GRAPH_ALL"`
 	MaxCount  int    `help:"Maximum number of commits to load (0 means unlimited)" default:"0" env:"GUM_GRAPH_MAX_COUNT"`
-	Order     string `help:"Commit ordering (${enum})" enum:"topo,date,author-date,default" default:"topo" env:"GUM_GRAPH_ORDER"`
+	Order     string `help:"Commit ordering (${enum})" enum:"topo,date,author-date,default" default:"date" env:"GUM_GRAPH_ORDER"`
 	Directory string `short:"C" help:"Run in this directory" default:"" env:"GUM_GRAPH_DIRECTORY"`
 	Fields    string `help:"Git-only comma-separated fields: hash, timestamp, author, refs, message" default:"hash,timestamp,author,refs,message" env:"GUM_GRAPH_FIELDS"`
-	Timestamp string `help:"Git-only date format used for the timestamp field" default:"%Y-%m-%d %H:%M" env:"GUM_GRAPH_TIMESTAMP"`
+	Timestamp string `help:"Git-only timestamp: relative or a Git date format" default:"relative" env:"GUM_GRAPH_TIMESTAMP"`
 	Color     bool   `help:"Color graph lanes" default:"true" negatable:"" env:"GUM_GRAPH_COLOR"`
 
 	Height     int           `help:"Maximum number of rows to display (0 fits the terminal)" default:"0" env:"GUM_GRAPH_HEIGHT"`

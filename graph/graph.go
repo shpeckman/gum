@@ -107,9 +107,10 @@ type model struct {
 	mouseBindings mouse.Options
 	clicks        mouse.Clicks
 
-	cursorStyle lipgloss.Style
-	headerStyle lipgloss.Style
-	fieldStyles []lipgloss.Style
+	cursorStyle  lipgloss.Style
+	headerStyle  lipgloss.Style
+	messageStyle lipgloss.Style
+	fieldStyles  []lipgloss.Style
 }
 
 func (m model) Init() tea.Cmd { return nil }
@@ -305,7 +306,18 @@ func (m model) rowView(index int) string {
 	row := m.rows[index]
 	cursor := strings.Repeat(" ", lipgloss.Width(m.cursor))
 	if row.commit < 0 {
-		return m.truncate(cursor + strings.TrimRight(row.graph, " "))
+		graph := row.graph
+		if row.label == "" {
+			graph = strings.TrimRight(graph, " ")
+		}
+		if row.label != "" {
+			style := m.messageStyle
+			if row.labelCommit == m.index {
+				style = m.cursorStyle
+			}
+			graph += style.Render(row.label)
+		}
+		return m.truncate(cursor + graph)
 	}
 	if row.commit == m.index {
 		cursor = m.cursorStyle.Render(m.cursor)
