@@ -343,6 +343,9 @@ Use `--mouse` for full-screen mouse support. The wheel scrolls, left click
 focuses a node, and double click submits it. Click actions can be `none`,
 `focus`, `submit`, or `quit`.
 
+Run [`./examples/graph.sh`](./examples/graph.sh) for generic pipelines, service
+dependencies, JSON arguments, and Git history examples.
+
 ## Tree
 
 Pick an item from a tree. Use `←` and `→` to collapse and expand items, `space`
