@@ -325,7 +325,9 @@ gum graph main..feature
 ```
 
 Choose Git commit information with `--fields` and `--timestamp`. Available
-fields are `hash`, `timestamp`, `author`, `refs`, and `message`. Each has matching
+fields are `hash`, `timestamp`, `author`, `refs`, and `message`. Timestamps use
+compact relative units by default; set a Git date format for absolute times.
+Each has matching
 style flags, such as `--hash.foreground` and `--author.foreground`.
 
 ```bash

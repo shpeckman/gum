@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 
 	"charm.land/bubbles/v2/help"
 	tea "charm.land/bubbletea/v2"
@@ -52,10 +53,13 @@ func (o Options) Run() error {
 		if err != nil {
 			return err
 		}
-		commits, rows = parseLog(output, len(fields))
-		if len(commits) == 0 {
-			return errors.New("no commits found")
+		commits, err = parseGitLog(output, fields, o.Timestamp == "relative", time.Now())
+		if err != nil {
+			return err
 		}
+		rows = buildRows(commits, o.Color)
+		rows = withSubjects(rows, commits, fields)
+		fields = withoutField(fields, "message")
 	}
 
 	top, right, bottom, left := style.ParsePadding(o.Padding)
@@ -74,6 +78,7 @@ func (o Options) Run() error {
 		mouseBindings: o.MouseBindings,
 		cursorStyle:   o.CursorStyle.ToLipgloss(),
 		headerStyle:   o.HeaderStyle.ToLipgloss(),
+		messageStyle:  o.MessageStyle.ToLipgloss(),
 		fieldStyles:   fieldStyles(o, fields),
 	}
 	m.moveTo(0)
@@ -108,7 +113,7 @@ func (o Options) Run() error {
 func logFormat(value string) ([]string, string, error) {
 	parts := strings.Split(value, ",")
 	fields := make([]string, 0, len(parts))
-	placeholders := []string{"%H"}
+	placeholders := []string{"%H", "%P"}
 	seen := make(map[string]bool, len(parts))
 	for _, part := range parts {
 		field := strings.TrimSpace(part)
@@ -130,15 +135,16 @@ func logFormat(value string) ([]string, string, error) {
 }
 
 func (o Options) gitLog(format string) (string, error) {
-	color := "never"
-	if o.Color {
-		color = "always"
-	}
-	args := []string{"-c", "color.ui=" + color, "-c", "color.decorate=false"}
+	args := []string{}
 	if o.Directory != "" {
 		args = append(args, "-C", o.Directory)
 	}
-	args = append(args, "log", "--graph", "--date=format:"+o.Timestamp)
+	args = append(args, "log")
+	if o.Timestamp == "relative" {
+		format = strings.Replace(format, "%ad", "%at", 1)
+	} else {
+		args = append(args, "--date=format:"+o.Timestamp)
+	}
 	switch o.Order {
 	case "topo":
 		args = append(args, "--topo-order")
@@ -166,6 +172,16 @@ func (o Options) gitLog(format string) (string, error) {
 		return "", fmt.Errorf("git log: %w", err)
 	}
 	return string(output), nil
+}
+
+func withoutField(fields []string, remove string) []string {
+	result := make([]string, 0, len(fields))
+	for _, field := range fields {
+		if field != remove {
+			result = append(result, field)
+		}
+	}
+	return result
 }
 
 func fieldStyles(o Options, fields []string) []lipgloss.Style {

@@ -3,6 +3,7 @@ package graph
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestReadInput(t *testing.T) {
@@ -52,13 +53,60 @@ func TestReadInputErrors(t *testing.T) {
 	}
 }
 
+func TestFormatRelativeTime(t *testing.T) {
+	now := time.Date(2026, time.December, 29, 12, 0, 0, 0, time.UTC)
+	for want, age := range map[string]time.Duration{
+		"5s":  5 * time.Second,
+		"24m": 24 * time.Minute,
+		"7h":  7 * time.Hour,
+		"3d":  3 * 24 * time.Hour,
+		"5w":  5 * 7 * 24 * time.Hour,
+		"3mo": 90 * 24 * time.Hour,
+		"1y":  365 * 24 * time.Hour,
+	} {
+		if got := formatRelativeTime(now.Add(-age), now); got != want {
+			t.Errorf("age %s: expected %q, got %q", age, want, got)
+		}
+	}
+}
+
+func TestFormatRefs(t *testing.T) {
+	input := "HEAD -> main, origin/main, tag: v2.3.0"
+	if want := "[main] [origin/main] [v2.3.0]"; formatRefs(input) != want {
+		t.Errorf("expected %q, got %q", want, formatRefs(input))
+	}
+}
+
+func TestWithSubjects(t *testing.T) {
+	commits := []commit{
+		{hash: "a", parents: []string{"b"}, fields: []string{"aaaa", "24m", "first"}},
+		{hash: "b", fields: []string{"bbbb", "1h", "second"}},
+	}
+	fields := []string{"hash", "timestamp", "message"}
+	rows := withSubjects(buildRows(commits, false), commits, fields)
+	if rows[0].commit != 0 || rows[1].label != "first" || rows[1].labelCommit != 0 {
+		t.Errorf("unexpected first subject row: %+v", rows)
+	}
+	if got, want := len(rows), 4; got != want {
+		t.Fatalf("expected final root subject row, got %d rows", got)
+	}
+	if rows[3].label != "second" || rows[3].commit != -1 {
+		t.Errorf("unexpected final subject row: %+v", rows[3])
+	}
+	for _, node := range commits {
+		if len(node.fields) != 2 {
+			t.Errorf("message was not removed from metadata: %+v", node.fields)
+		}
+	}
+}
+
 func TestBuildRowsLinear(t *testing.T) {
 	commits := []commit{
 		{hash: "a", parents: []string{"b"}},
 		{hash: "b"},
 	}
 	rows := buildRows(commits, false)
-	want := []string{"*  ", "│  ", "*  "}
+	want := []string{"●  ", "│  ", "●  "}
 	if len(rows) != len(want) {
 		t.Fatalf("expected %d rows, got %d", len(want), len(rows))
 	}
@@ -81,13 +129,13 @@ func TestBuildRowsMergeAndRejoin(t *testing.T) {
 	}
 	rows := buildRows(commits, false)
 	want := []string{
-		"M    ",
+		"○    ",
 		"├─╮  ",
-		"* │  ",
+		"● │  ",
 		"│ │  ",
-		"│ *  ",
+		"│ ●  ",
 		"├─╯  ",
-		"*    ",
+		"●    ",
 	}
 	if len(rows) != len(want) {
 		t.Fatalf("expected %d rows, got %d", len(want), len(rows))
