@@ -31,6 +31,6 @@ An artichoke dropt he.
 
 ## Things to eat today
 
-* Carrots
-* Ramen
-* Currywurst
+- Carrots
+- Ramen
+- Currywurst

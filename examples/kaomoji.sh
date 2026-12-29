@@ -3,11 +3,11 @@
 # If the user passes '-h', '--help', or 'help' print out a little bit of help.
 # text.
 case "$1" in
-	"-h" | "--help" | "help")
-        printf 'Generate kaomojis on request.\n\n'
-        printf 'Usage: %s [kind]\n' "$(basename "$0")"
-        exit 1
-        ;;
+"-h" | "--help" | "help")
+	printf 'Generate kaomojis on request.\n\n'
+	printf 'Usage: %s [kind]\n' "$(basename "$0")"
+	exit 1
+	;;
 esac
 
 # The user can pass an argument like "bear" or "angry" to specify the general
@@ -33,9 +33,9 @@ fi
 
 # If xsel (X11) or pbcopy (macOS) exists, copy to the clipboard. If not, just
 # print the Kaomoji.
-if command -v xsel &> /dev/null; then
+if command -v xsel &>/dev/null; then
 	printf '%s' "$choice" | xclip -sel clip # X11
-elif command -v pbcopy &> /dev/null; then
+elif command -v pbcopy &>/dev/null; then
 	printf '%s' "$choice" | pbcopy # macOS
 else
 	# We can't copy, so just print it out.

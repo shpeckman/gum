@@ -9,10 +9,9 @@ NO="No, thank you!"
 CHOICE=$(gum choose "$YES" "$NO")
 
 if [ "$CHOICE" != "$YES" ]; then
-    echo "Alright, then. Have a nice day!"
-    exit 1
+	echo "Alright, then. Have a nice day!"
+	exit 1
 fi
-
 
 # Let the magic begin.
 echo "Alright, then. Let's begin!"
@@ -33,9 +32,9 @@ TOP_LEFT=$(gum style --width 10 --height 5 --align left "$TOP_LEFT")
 BOTTOM_RIGHT=$(gum style --width 10 --align right "$BOTTOM_RIGHT")
 
 if [[ "$SHORT_SUIT" == "♥" || "$SHORT_SUIT" == "♦" ]]; then
-    CARD_COLOR="1" # Red
+	CARD_COLOR="1" # Red
 else
-    CARD_COLOR="7" # Black
+	CARD_COLOR="7" # Black
 fi
 
 gum style --border rounded --padding "0 1" --margin 2 --border-foreground "$CARD_COLOR" --foreground "$CARD_COLOR" "$(gum join --vertical "$TOP_LEFT" "$BOTTOM_RIGHT")"

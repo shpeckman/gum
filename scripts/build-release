@@ -1,0 +1,33 @@
+#!/bin/sh
+# Builds what packager.yml packages: a static binary for $PACKAGER_PLATFORM,
+# the shell completions and the manual page.
+set -eu
+
+case "$PACKAGER_PLATFORM" in
+    x86_64) arch=amd64 ;;
+    aarch64) arch=arm64 ;;
+    riscv64) arch=riscv64 ;;
+    *)
+        echo "unknown platform: $PACKAGER_PLATFORM" >&2
+        exit 1
+        ;;
+esac
+
+cd "$PACKAGER_PROJECT"
+mkdir -p bin completions manpages
+export CGO_ENABLED=0
+
+flags="-s -w -X main.Version=$PACKAGER_VERSION -X main.CommitSHA=$(git rev-parse HEAD)"
+GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "$flags" -o bin/gum .
+
+# These are the same everywhere, but need a gum that runs on this machine.
+host=$(mktemp -d)
+trap 'rm -rf "$host"' EXIT
+go build -buildvcs=false -o "$host/gum" .
+for shell in bash zsh fish; do
+    "$host/gum" completion "$shell" > "completions/gum.$shell"
+done
+
+# The manual page has the date of the build, the one of the commit is stable.
+date=$(git log -1 --format=%cs)
+"$host/gum" man | sed "s/^\(\.TH GUM 1 \)\"[^\"]*\"/\1\"$date\"/" > manpages/gum.1

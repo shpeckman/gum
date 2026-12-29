@@ -57,6 +57,17 @@ Check out the [complete example](https://github.com/charmbracelet/gum/blob/main/
 
 <img alt="Running the ./examples/commit.sh script to commit to git" width="600" src="https://vhs.charm.sh/vhs-7rRq3LsEuJVwhwr0xf6Er7.gif">
 
+## Install
+
+On Linux (x86_64, aarch64 and riscv64), install a precompiled binary to
+`~/.local/bin`, with its manual page and shell completions:
+
+```bash
+curl -fsSL https://github.com/shpeckman/gum/releases/latest/download/install.sh | sh
+```
+
+Run it again to upgrade. On other systems, build it from source.
+
 ## Build from source
 
 You need [Git](https://git-scm.com) and [Go](https://go.dev/dl/) 1.26.7 or newer.
@@ -147,12 +158,12 @@ there. In lists, clicks can be bound to actions with `--mouse.left`,
 double clicks. By default, a left click moves the cursor, a double click submits,
 and a right click does what the last column says:
 
-| Command            | Actions                                                    | Right click |
-| ------------------ | ---------------------------------------------------------- | ----------- |
-| `choose`, `filter` | `none`, `focus`, `toggle`, `toggle-all`, `submit`, `quit`  | `toggle`    |
-| `file`             | `none`, `focus`, `open`, `back`, `submit`, `quit`          | `back`      |
-| `table`            | `none`, `focus`, `submit`, `quit`                          | `none`      |
-| `tree`             | `none`, `focus`, `toggle`, `toggle-all`, `submit`, `quit`  | `toggle`    |
+| Command            | Actions                                                   | Right click |
+|--------------------|-----------------------------------------------------------|-------------|
+| `choose`, `filter` | `none`, `focus`, `toggle`, `toggle-all`, `submit`, `quit` | `toggle`    |
+| `file`             | `none`, `focus`, `open`, `back`, `submit`, `quit`         | `back`      |
+| `table`            | `none`, `focus`, `submit`, `quit`                         | `none`      |
+| `tree`             | `none`, `focus`, `toggle`, `toggle-all`, `submit`, `quit` | `toggle`    |
 
 With `--limit` or `--no-limit`, clicking the marker of an item toggles it too.
 
@@ -315,7 +326,7 @@ the prefix of an item toggles it. Other clicks can be bound to `focus`,
 `toggle`, `toggle-all`, `submit`, `quit` or `none`:
 
 | Click  | Flag             | Default  | Double click flag       | Default  |
-| ------ | ---------------- | -------- | ----------------------- | -------- |
+|--------|------------------|----------|-------------------------|----------|
 | Left   | `--mouse.left`   | `focus`  | `--mouse.left-double`   | `submit` |
 | Middle | `--mouse.middle` | `none`   | `--mouse.middle-double` | `none`   |
 | Right  | `--mouse.right`  | `toggle` | `--mouse.right-double`  | `none`   |
@@ -389,7 +400,7 @@ gum chat --role "fast=ollama run phi4-mini" --role "smart=claude -p" \
 What a message starts with decides where it goes:
 
 | Message        | Effect                                                  |
-| -------------- | ------------------------------------------------------- |
+|----------------|---------------------------------------------------------|
 | `hello`        | is sent to the current role, the first one at the start |
 | `@smart hello` | is sent to `smart`, only this time                      |
 | `@smart`       | makes `smart` the current role                          |
@@ -429,14 +440,14 @@ fi
 ANSWERS=$(gum chat --json -- bash wizard.sh) && jq -r .name <<< "$ANSWERS"
 ```
 
-| Type       | Answer                                    | Fields                              |
-| ---------- | ----------------------------------------- | ----------------------------------- |
-| `text`     | text, the default type                    | `placeholder`                       |
-| `password` | text, hidden on screen                    | `placeholder`                       |
-| `choose`   | an option, or a list if `limit` is not 1  | `options`, `limit` (0 for no limit) |
-| `confirm`  | `true` or `false`                         | `affirmative`, `negative`           |
-| `file`     | the full path of a file                   | `path` to start in, `directory`     |
-| `note`     | `true`, only shows its text               |                                     |
+| Type       | Answer                                   | Fields                              |
+|------------|------------------------------------------|-------------------------------------|
+| `text`     | text, the default type                   | `placeholder`                       |
+| `password` | text, hidden on screen                   | `placeholder`                       |
+| `choose`   | an option, or a list if `limit` is not 1 | `options`, `limit` (0 for no limit) |
+| `confirm`  | `true` or `false`                        | `affirmative`, `negative`           |
+| `file`     | the full path of a file                  | `path` to start in, `directory`     |
+| `note`     | `true`, only shows its text              |                                     |
 
 With `directory` set to `true`, `file` asks for a directory instead:
 

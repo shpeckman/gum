@@ -3,7 +3,7 @@
 
 # Indents every process below its parent.
 process_tree() {
-    ps -eo pid=,ppid=,comm= | awk '
+	ps -eo pid=,ppid=,comm= | awk '
         function show(pid, indent, i, n, list) {
             print indent pid " " name[pid]
             n = split(children[pid], list, " ")

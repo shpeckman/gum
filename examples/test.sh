@@ -16,7 +16,7 @@ echo {1..500} | sed 's/ /\n/g' | gum filter
 echo {1..500} | sed 's/ /\n/g' | gum filter --indicator ">" --placeholder "Pick a number..." --indicator.foreground 1 --text.foreground 2 --match.foreground 3 --prompt.foreground 4 --height 5
 
 # Format
-echo "# Header\nBody" | gum format 
+echo "# Header\nBody" | gum format
 echo 'package main\n\nimport "fmt"\n\nfunc main() {\n\tfmt.Println("Hello, Gum!")\n}\n' | gum format -t code
 echo ":candy:" | gum format -t emoji
 echo '{{ Bold "Bold" }}' | gum format -t template
@@ -43,10 +43,10 @@ gum write
 gum write --width 40 --height 6 --placeholder "Type whatever you want" --prompt "| " --show-cursor-line --show-line-numbers --value "Something..." --base.padding 1 --cursor.foreground 99 --prompt.foreground 99
 
 # Table
-gum table < table/example.csv
+gum table <table/example.csv
 
 # Pager
-gum pager < README.md
+gum pager <README.md
 
 # File
 gum file

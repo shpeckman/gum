@@ -1,0 +1,24 @@
+name: gum
+version: 2.1.0
+description: A tool for glamorous shell scripts
+license: MIT
+repository: shpeckman/gum
+formats: [tar.gz, run]
+platforms: [x86_64, aarch64, riscv64]
+files:
+  - bin/gum
+entrypoint: bin/gum
+dependencies:
+  bundle: true
+  files:
+    - { source: README.md, destination: share/doc/gum/README.md }
+    - { source: LICENSE, destination: share/doc/gum/LICENSE }
+    - { source: completions/gum.bash, destination: share/bash-completion/completions/gum }
+    - { source: completions/gum.zsh, destination: share/zsh/site-functions/_gum }
+    - { source: completions/gum.fish, destination: share/fish/vendor_completions.d/gum.fish }
+    - { source: manpages/gum.1, destination: share/man/man1/gum.1 }
+installer:
+  prefix: /usr/local
+actions:
+  pre-packaging:
+    - [scripts/build-release]

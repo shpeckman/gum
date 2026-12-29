@@ -1,7 +1,7 @@
 #!/bin/bash
 # Pick a deploy target from an indented menu
 
-TARGET=$(gum tree --expanded --header "Deploy:" << 'EOF'
+TARGET=$(gum tree --expanded --header "Deploy:" <<'EOF'
 staging
   api
   web
@@ -13,6 +13,6 @@ EOF
 
 # Parents can be picked too: "production" has no slash, "production/api" does.
 case "$TARGET" in
-    */*) echo "Deploying ${TARGET#*/} to ${TARGET%%/*}" ;;
-    *) echo "Deploying everything to $TARGET" ;;
+*/*) echo "Deploying ${TARGET#*/} to ${TARGET%%/*}" ;;
+*) echo "Deploying everything to $TARGET" ;;
 esac

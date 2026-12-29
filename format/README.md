@@ -63,7 +63,7 @@ echo 'I :heart: Bubble Gum :candy:' | gum format --type emoji
 Tables are rendered using [Glamour](https://github.com/charmbracelet/glamour).
 
 | Bubble Gum Flavor | Price |
-| ----------------- | ----- |
+|-------------------|-------|
 | Strawberry        | $0.99 |
 | Cherry            | $0.50 |
 | Banana            | $0.75 |
