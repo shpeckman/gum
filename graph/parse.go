@@ -8,8 +8,9 @@ const (
 )
 
 type commit struct {
-	hash   string
-	fields []string
+	hash    string
+	parents []string
+	fields  []string
 }
 
 type row struct {

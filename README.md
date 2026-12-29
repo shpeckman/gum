@@ -94,7 +94,7 @@ go install .
 - [`file`](#file): Pick a file from a folder
 - [`filter`](#filter): Filter items from a list
 - [`format`](#format): Format a string using a template
-- [`graph`](#graph): Pick a commit from a Git history graph
+- [`graph`](#graph): Pick a node from a directed acyclic graph
 - [`input`](#input): Prompt for some input
 - [`join`](#join): Join text vertically or horizontally
 - [`pager`](#pager): Scroll through a file
@@ -291,10 +291,30 @@ gum table < flavors.csv | cut -d ',' -f 1
 
 ## Graph
 
-Browse Git history with branch and merge lanes. Use `↑` and `↓` to move between
-commits and `enter` to print the selected commit hash. The graph and its lane
-colors are rendered by Git, so merges, forks, and branch crossings retain Git's
-history layout.
+Pick a node from any directed acyclic graph. Input is JSON Lines, with one node
+per line in top-to-bottom topological order: referenced parents must appear
+after their children. Each node needs a unique `id` and can have parent `parents`
+and a display `label`. A missing label defaults to the ID.
+
+```bash
+gum graph <<'EOF'
+{"id":"deploy","parents":["test","package"],"label":"Deploy"}
+{"id":"test","parents":["build"],"label":"Run tests"}
+{"id":"package","parents":["build"],"label":"Package"}
+{"id":"build","label":"Build"}
+EOF
+# deploy
+```
+
+JSON nodes can also be passed as arguments. The widget renders forks, merges,
+branch crossings, persistent lanes, and multiple independent roots. Use
+`--no-color` for plain graph lines or `--message.foreground` to style labels.
+
+Use `↑` and `↓` to move and `enter` to print the selected ID. Press `v` to anchor
+a range, move to another node, then press `enter` to print `FROM..TO`. Press `v`
+on the anchor again to cancel the range.
+
+With no piped input or arguments, `gum graph` displays Git history:
 
 ```bash
 git show "$(gum graph)"
@@ -304,32 +324,24 @@ gum graph --all --max-count 500
 gum graph main..feature
 ```
 
-Choose the commit information and its format with `--fields` and `--timestamp`.
-Available fields are `hash`, `timestamp`, `author`, `refs`, and `message`.
-Each field has matching style flags, such as `--hash.foreground` and
-`--author.foreground`.
+Choose Git commit information with `--fields` and `--timestamp`. Available
+fields are `hash`, `timestamp`, `author`, `refs`, and `message`. Each has matching
+style flags, such as `--hash.foreground` and `--author.foreground`.
 
 ```bash
 gum graph --fields hash,author,message --timestamp "%Y-%m-%d"
 ```
 
-Press `v` to anchor a range, move to another commit, then press `enter` to print
-`FROM..TO`. Press `v` on the anchor again to cancel the range.
-
-```bash
-git log "$(gum graph --fields hash,message)"
-```
-
-Use `--mouse` for full-screen mouse support. The wheel scrolls, left click
-focuses a commit, and double click submits it. Click actions can be `none`,
-`focus`, `submit`, or `quit`.
-
-Additional revision ranges, Git log options, and paths can be passed as
+Additional Git revision ranges, log options, and paths can be passed as
 arguments. Use `--` before options intended for Git:
 
 ```bash
 gum graph -- --since=2.weeks -- src
 ```
+
+Use `--mouse` for full-screen mouse support. The wheel scrolls, left click
+focuses a node, and double click submits it. Click actions can be `none`,
+`focus`, `submit`, or `quit`.
 
 ## Tree
 

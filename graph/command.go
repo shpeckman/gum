@@ -27,20 +27,35 @@ var fieldFormats = map[string]string{
 
 // Run provides a shell script interface for picking a commit or commit range.
 func (o Options) Run() error {
-	if o.MaxCount < 0 {
-		return errors.New("max count cannot be negative")
-	}
-	fields, format, err := logFormat(o.Fields)
-	if err != nil {
-		return err
-	}
-	output, err := o.gitLog(format)
-	if err != nil {
-		return err
-	}
-	commits, rows := parseLog(output, len(fields))
-	if len(commits) == 0 {
-		return errors.New("no commits found")
+	var commits []commit
+	var rows []row
+	var fields []string
+	if useJSONInput(o.Revisions) {
+		var err error
+		commits, err = readInput(o.Revisions)
+		if err != nil {
+			return err
+		}
+		fields = []string{"message"}
+		rows = buildRows(commits, o.Color)
+	} else {
+		if o.MaxCount < 0 {
+			return errors.New("max count cannot be negative")
+		}
+		var err error
+		var format string
+		fields, format, err = logFormat(o.Fields)
+		if err != nil {
+			return err
+		}
+		output, err := o.gitLog(format)
+		if err != nil {
+			return err
+		}
+		commits, rows = parseLog(output, len(fields))
+		if len(commits) == 0 {
+			return errors.New("no commits found")
+		}
 	}
 
 	top, right, bottom, left := style.ParsePadding(o.Padding)
